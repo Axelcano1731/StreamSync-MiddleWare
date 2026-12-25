@@ -1,6 +1,7 @@
 // hooks/useTikTokEvents.js
 import { useEffect, useState, useCallback } from "react";
 import socket from "../services/socketService";
+import { avisar } from "../services/avisos";
 
 const USERNAME_KEY = "tiktokUsername";
 
@@ -17,7 +18,12 @@ export function useTikTokEvents() {
   const [username, setUsername] = useState(
     localStorage.getItem(USERNAME_KEY) || ""
   );
-  const [status, setStatus] = useState("offline");
+  // Estado completo de la conexión: status, message (en español),
+  // nextRetryMs/nextCheckMs, roomId...
+  const [statusInfo, setStatusInfo] = useState({ status: "offline" });
+  const status = statusInfo.status;
+  // "Conectar sola" al abrir StreamSync (se guarda en el servidor).
+  const [autoConnect, setAutoConnectState] = useState(true);
 
   const [liveStats, setLiveStats] = useState({
     likes: 0,
@@ -81,10 +87,11 @@ export function useTikTokEvents() {
     });
 
     socket.on("status", (data) => {
-      setStatus(data.status);
-      if (data.status === "error") {
-        console.error("Connection error:", data.message);
-      }
+      const info = data && data.status ? data : { status: "offline" };
+      setStatusInfo(info);
+      // Si el servidor se está conectando solo, muestra con qué usuario
+      // (sin pisar lo que la persona esté escribiendo).
+      if (info.username) setUsername((prev) => (prev.trim() ? prev : info.username));
     });
 
     return () => {
@@ -98,6 +105,42 @@ export function useTikTokEvents() {
       socket.off("status");
     };
   }, [handleNewEvent]);
+
+  // Ajustes de conexión guardados en el servidor. Antes el usuario solo vivía
+  // en el panel: si el servidor aún no lo tiene, se le pasa una vez para que
+  // pueda conectarse sola al abrir la app.
+  useEffect(() => {
+    const load = () => {
+      socket.emit("getTikTokSettings", (settings) => {
+        if (!settings) return;
+        setAutoConnectState(settings.autoConnect !== false);
+        if (settings.username) {
+          setUsername(settings.username);
+          return;
+        }
+        const local = (localStorage.getItem(USERNAME_KEY) || "").trim();
+        if (!local) return;
+        socket.emit("updateTikTokSettings", { username: local });
+        if (settings.autoConnect !== false) socket.emit("connectToTikTok", local);
+      });
+    };
+    if (socket.connected) load();
+    socket.on("connect", load);
+    return () => socket.off("connect", load);
+  }, []);
+
+  const setAutoConnect = useCallback((value) => {
+    setAutoConnectState(value);
+    socket.timeout(5000).emit("updateTikTokSettings", { autoConnect: value }, (err, res) => {
+      if (!err && res?.ok) {
+        avisar("Guardado", "ok");
+        return;
+      }
+      setAutoConnectState(!value);
+      // Si el servidor contestó con un error, ya lo mostró en pantalla.
+      if (err) avisar("No se pudo guardar: StreamSync no responde.", "error");
+    });
+  }, []);
 
   // Periodically fetch top donors
   useEffect(() => {
@@ -118,7 +161,7 @@ export function useTikTokEvents() {
     if (!username.trim()) return;
 
     localStorage.setItem(USERNAME_KEY, username.trim());
-    socket.emit("disconnectFromTikTok");
+    // El servidor cierra la conexión anterior y guarda el usuario.
 
     // Reset state
     setEvents({
@@ -144,7 +187,7 @@ export function useTikTokEvents() {
 
   const disconnectFromTikTok = useCallback(() => {
     socket.emit("disconnectFromTikTok");
-    setStatus("offline");
+    setStatusInfo({ status: "offline" });
     setEvents({
       follows: [],
       likes: [],
@@ -170,6 +213,9 @@ export function useTikTokEvents() {
     events,
     liveStats,
     status,
+    statusInfo,
+    autoConnect,
+    setAutoConnect,
     topDonors,
     connectToTikTok,
     disconnectFromTikTok,

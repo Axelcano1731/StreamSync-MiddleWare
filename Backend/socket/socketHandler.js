@@ -1,5 +1,10 @@
-import { connectToTikTok, cancelReconnect } from '../controllers/tiktokController.js';
-import { disconnectConnection } from '../services/tiktokService.js';
+import {
+  connectToTikTok,
+  disconnectFromTikTok,
+  getConnectionStatus,
+  getTikTokSettings,
+  updateTikTokSettings,
+} from '../controllers/tiktokController.js';
 import { connectToKick, disconnectFromKick } from '../controllers/kickController.js';
 import { getConfig, updateConfig, loadConfig } from '../config/alertConfig.js';
 import { getAllStats, getTopDonors, getTopChatters, getSessionSummary } from '../services/statsTracker.js';
@@ -105,16 +110,27 @@ export default function socketHandler(io) {
     // se acaba de abrir.
     socket.emit('avisos', getNotices().filter((n) => Date.now() - n.at < 30 * 60 * 1000));
     socket.emit('minecraftStatus', getMinecraftStatus());
+    // Estado actual de la conexión (si el panel se abre con el LIVE ya
+    // conectado o esperando, lo ve al instante).
+    socket.emit('status', getConnectionStatus());
 
     on('connectToTikTok', async (username) => {
       await connectToTikTok(username, io);
     });
 
     on('disconnectFromTikTok', () => {
-      cancelReconnect();
-      disconnectConnection();
+      disconnectFromTikTok();
       resetGoalProgress();
-      io.emit('status', { status: 'offline' });
+    });
+
+    // Usuario guardado y "Conectar sola".
+    on('getTikTokSettings', (callback) => {
+      if (typeof callback === 'function') callback(getTikTokSettings());
+    });
+
+    on('updateTikTokSettings', (data, callback) => {
+      const settings = updateTikTokSettings(data);
+      if (typeof callback === 'function') callback({ ok: true, settings });
     });
 
     // Kick es independiente de TikTok: se pueden tener las dos a la vez y sus

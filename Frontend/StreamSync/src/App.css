@@ -1859,3 +1859,105 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .aviso-cerrar:hover { color: var(--text-primary); }
+
+/* ═══════ CONEXIÓN: esperando LIVE / Conectar sola ═══════ */
+.status-badge.waiting,
+.status-badge.connecting {
+  background: var(--color-yellow-soft);
+  color: var(--color-yellow);
+}
+
+.status-badge.ended {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+}
+
+.status-badge.waiting .status-dot,
+.status-badge.connecting .status-dot {
+  animation: pulse-dot 1.5s ease infinite;
+}
+
+.connect-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  font-size: 0.9em;
+}
+
+.connect-state span {
+  color: var(--text-secondary);
+  font-size: 0.92em;
+}
+
+.connect-state.waiting {
+  background: var(--color-yellow-soft);
+  border-color: transparent;
+}
+
+.connect-state.waiting strong {
+  color: var(--color-yellow);
+}
+
+.connect-state.error {
+  background: var(--color-red-soft);
+  border-color: transparent;
+}
+
+.connect-state.error strong {
+  color: var(--color-red);
+}
+
+.connect-auto {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  margin-bottom: 20px;
+  cursor: pointer;
+}
+
+.connect-auto input {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+}
+
+.connect-auto span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-primary);
+  font-size: 0.9em;
+}
+
+.connect-auto small {
+  color: var(--text-secondary);
+  font-size: 0.85em;
+}
+
+.connect-stop {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.connect-stop:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}

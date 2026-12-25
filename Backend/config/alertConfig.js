@@ -37,6 +37,11 @@ function createOverlayPreset({
 
 // Default alert configuration
 const DEFAULT_CONFIG = {
+  // Conexión con TikTok: usuario guardado y "Conectar sola" (al abrir la app).
+  tiktok: {
+    username: '',
+    autoConnect: true,
+  },
   alerts: {
     gift: {
       enabled: true,

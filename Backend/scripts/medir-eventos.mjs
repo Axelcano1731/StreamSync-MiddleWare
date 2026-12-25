@@ -68,7 +68,8 @@ tiktokService.setConnectionFactory(live.factory);
 
 // 2) Arranca el servidor real en un puerto libre.
 const startedAt = performance.now();
-const started = await server.startBackendServer({ port: 0, dataDir: workDir });
+// Sin "Conectar sola": la medición usa el LIVE simulado, nunca TikTok real.
+const started = await server.startBackendServer({ port: 0, dataDir: workDir, autoConnect: false });
 const port = started.server.address().port;
 const startupMs = performance.now() - startedAt;
 

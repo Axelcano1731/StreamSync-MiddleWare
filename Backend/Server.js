@@ -5,6 +5,7 @@ import cors from 'cors';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import socketHandler from './socket/socketHandler.js';
+import { startAutoConnect, disconnectFromTikTok } from './controllers/tiktokController.js';
 import spotifyRoutes from './routes/spotifyRoutes.js';
 import stickerSoundsRoutes from './routes/stickerSoundsRoutes.js';
 import alertMediaRoutes from './routes/alertMediaRoutes.js';
@@ -161,6 +162,7 @@ export async function startBackendServer({
   dataDir,
   legacyDirs = [],
   importLegacy = !process.env.STREAMSYNC_DATA_DIR,
+  autoConnect = true,
 } = {}) {
   if (httpServer) {
     return { app: appInstance, server: httpServer, io: ioInstance, port };
@@ -231,6 +233,9 @@ export async function startBackendServer({
   console.log(`🎨 Overlay disponible en http://localhost:${currentPort}/overlay`);
   console.log(`🎵 Spotify API en http://localhost:${currentPort}/api/spotify`);
 
+  // "Conectar sola": con el usuario guardado, sin tocar nada.
+  if (autoConnect) startAutoConnect(ioInstance);
+
   return { app: appInstance, server: httpServer, io: ioInstance, port: currentPort };
 }
 
@@ -238,6 +243,8 @@ export async function stopBackendServer() {
   if (!httpServer) {
     return;
   }
+
+  disconnectFromTikTok();
 
   const serverToClose = httpServer;
   const ioToClose = ioInstance;

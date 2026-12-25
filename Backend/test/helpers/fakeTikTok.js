@@ -121,8 +121,11 @@ export function createFakeLive({ roomId = '7450000000000000001', isLive = true }
   live.share = (uniqueId, extra = {}) =>
     send(WebcastEvent.SHARE, { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
 
+  // OJO: tiktok-live-connector 2.1.0 NO tiene WebcastEvent.SUBSCRIBE, así que
+  // hoy StreamSync nunca recibe este evento de TikTok. Se deja para cuando la
+  // librería lo tenga (o para Kick, que sí manda suscripciones).
   live.subscribe = (uniqueId, extra = {}) =>
-    send(WebcastEvent.SUBSCRIBE, { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
+    send(WebcastEvent.SUBSCRIBE ?? 'subscribe', { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
 
   live.member = (uniqueId, extra = {}) =>
     send(WebcastEvent.MEMBER, { user: user(uniqueId), actionId: 1, userIdentity: {}, common: { msgId: nextMsgId() }, ...extra });
@@ -138,13 +141,16 @@ export function createFakeLive({ roomId = '7450000000000000001', isLive = true }
     conn.emit(ControlEvent.DISCONNECTED, { code: 1006, reason: 'caída simulada' });
   };
 
-  // Termina el LIVE.
+  // Termina el LIVE. Igual que la librería real: primero "streamEnd"
+  // (WebcastEvent.STREAM_END; ControlEvent.STREAM_END no existe) y después
+  // se desconecta sola.
   live.end = () => {
     live.isLive = false;
     const conn = live.current();
-    if (!conn) return;
-    conn.emit(ControlEvent.STREAM_END, { action: 3 });
+    if (!conn || !conn.connected) return;
+    conn.emit(WebcastEvent.STREAM_END, { action: 3 });
     conn.connected = false;
+    conn.emit(ControlEvent.DISCONNECTED, { code: 1000, reason: 'LIVE terminado' });
   };
 
   return live;

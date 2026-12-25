@@ -52,6 +52,9 @@ function App() {
     events,
     liveStats,
     status,
+    statusInfo,
+    autoConnect,
+    setAutoConnect,
     topDonors,
     connectToTikTok,
     disconnectFromTikTok,
@@ -76,6 +79,10 @@ function App() {
         username={username}
         setUsername={setUsername}
         connectToTikTok={connectToTikTok}
+        disconnectFromTikTok={disconnectFromTikTok}
+        statusInfo={statusInfo}
+        autoConnect={autoConnect}
+        setAutoConnect={setAutoConnect}
       />
     </div>
   );

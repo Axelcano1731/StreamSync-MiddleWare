@@ -5,10 +5,14 @@ export default function TopBar({ status, username, disconnectFromTikTok, pageTit
   const statusLabels = {
     online: "EN VIVO",
     offline: "Desconectado",
+    waiting: "Esperando LIVE",
+    connecting: "Conectando…",
     reconnecting: "Reconectando...",
     ended: "Stream finalizado",
     error: "Error",
   };
+  // Mientras espera o reintenta sola también se puede parar.
+  const canStop = status && status !== "offline";
 
   return (
     <div className="top-bar">
@@ -17,7 +21,7 @@ export default function TopBar({ status, username, disconnectFromTikTok, pageTit
       </div>
 
       <div className="topbar-right">
-        {status === "online" && username && (
+        {canStop && username && (
           <span style={{ fontSize: "0.85em", color: "var(--text-secondary)" }}>
             @{username}
           </span>
@@ -28,7 +32,7 @@ export default function TopBar({ status, username, disconnectFromTikTok, pageTit
           {statusLabels[status] || status}
         </div>
 
-        {status === "online" && (
+        {canStop && (
           <button className="btn btn-danger" onClick={disconnectFromTikTok}>
             Desconectar
           </button>
