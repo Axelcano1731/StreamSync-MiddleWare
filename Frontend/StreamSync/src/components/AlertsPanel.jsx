@@ -652,6 +652,40 @@ export default function AlertsPanel() {
             )}
           </div>
 
+          {/* ── Qué no se lee ── */}
+          <div style={{ borderTop: "1px solid var(--border-color, #2a2a3a)", paddingTop: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="config-row">
+              <span className="config-label">
+                🚫 No leer insultos (lista en español)
+                <small style={{ display: "block", color: "var(--text-muted)", fontWeight: 400 }}>
+                  La voz calla el comentario si trae insultos, también disfrazados («p3nd3jo»). Si el
+                  nombre de usuario los trae, lee el comentario sin el nombre.
+                </small>
+              </span>
+              <label className="toggle">
+                <input type="checkbox" checked={config.tts?.useSpanishList ?? true}
+                  onChange={(e) => socket.emit("updateTTS", { ...config.tts, useSpanishList: e.target.checked })} />
+                <span className="toggle-slider"></span>
+              </label>
+            </div>
+            <BlockedWordsEditor
+              words={config.tts?.blockedWords || []}
+              onSave={(blockedWords) => socket.emit("updateTTS", { ...config.tts, blockedWords })}
+            />
+            <div>
+              <span className="config-label">
+                Recortar mensajes de más de {config.tts?.maxLength || 200} letras
+              </span>
+              <input type="range" min="40" max="300" step="10" value={config.tts?.maxLength || 200}
+                onChange={(e) => setConfig((c) => ({ ...c, tts: { ...c.tts, maxLength: parseInt(e.target.value, 10) } }))}
+                onMouseUp={(e) => socket.emit("updateTTS", { ...config.tts, maxLength: parseInt(e.currentTarget.value, 10) })}
+                onKeyUp={(e) => socket.emit("updateTTS", { ...config.tts, maxLength: parseInt(e.currentTarget.value, 10) })} />
+              <span style={{ fontSize: "0.72em", color: "var(--text-muted)" }}>
+                Los enlaces nunca se leen y las risas largas se acortan («jajajajaja» → «jajaja»).
+              </span>
+            </div>
+          </div>
+
           <div>
             <span className="config-label">Velocidad ({config.tts?.rate?.toFixed(1) || "1.0"})</span>
             <input type="range" min="0.5" max="2" step="0.1" value={config.tts?.rate || 1}
@@ -664,6 +698,36 @@ export default function AlertsPanel() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Tus palabras bloqueadas: una por línea o separadas por comas. Se guardan al
+// salir del cuadro (no en cada letra).
+function BlockedWordsEditor({ words, onSave }) {
+  const joined = words.join(", ");
+  const [text, setText] = useState(joined);
+  useEffect(() => setText(joined), [joined]);
+  const save = () => {
+    const list = [...new Set(text.split(/[\n,]+/).map((w) => w.trim()).filter(Boolean))];
+    if (list.join(", ") !== joined) onSave(list);
+  };
+  return (
+    <div>
+      <span className="config-label">Tus palabras bloqueadas</span>
+      <textarea
+        className="input-field"
+        rows={2}
+        placeholder="Ejemplo: spam, regalame, sigueme"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        style={{ width: "100%", resize: "vertical", fontFamily: "inherit" }}
+      />
+      <span style={{ fontSize: "0.72em", color: "var(--text-muted)" }}>
+        Separadas por comas. Un comentario con una de estas palabras (aunque vaya dentro de otra) se ignora por
+        completo: no se lee ni activa nada. Los nombres de usuario también se revisan.
+      </span>
     </div>
   );
 }

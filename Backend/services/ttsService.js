@@ -73,28 +73,86 @@ function pitchToPercent(pitch) {
 export async function synthesize(text, { voice, rate = 1, pitch = 1 } = {}) {
   const clean = escapeXml(String(text || '').trim());
   if (!clean) throw new Error('Texto vacío');
-
-  const tts = new MsEdgeTTS();
-  await tts.setMetadata(
-    voice || DEFAULT_VOICE,
-    OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
-  );
+  const voiceName = voice || DEFAULT_VOICE;
 
   // rate como número relativo (1 = normal) lo acepta msedge-tts directamente.
   const safeRate = Math.min(2, Math.max(0.5, Number(rate) || 1));
+  const options = { rate: safeRate, pitch: pitchToPercent(pitch) };
 
-  const { audioStream } = tts.toStream(clean, {
-    rate: safeRate,
-    pitch: pitchToPercent(pitch),
-  });
+  try {
+    return await speakWith(await getClient(voiceName), clean, options);
+  } catch {
+    // La conexión guardada se cayó (Microsoft cierra las que llevan rato
+    // quietas, o se cortó internet): se abre otra y se intenta una vez más.
+    dropClient(voiceName);
+    return speakWith(await getClient(voiceName), clean, options);
+  }
+}
 
+function speakWith(tts, text, options) {
+  const { audioStream } = tts.toStream(text, options);
   const chunks = [];
-  await new Promise((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     audioStream.on('data', (d) => chunks.push(d));
-    audioStream.on('end', resolve);
-    audioStream.on('close', resolve);
+    audioStream.on('end', () => resolve(Buffer.concat(chunks)));
+    audioStream.on('close', () => resolve(Buffer.concat(chunks)));
     audioStream.on('error', reject);
+  }).then((audio) => {
+    if (!audio.length) throw new Error('Audio vacío');
+    return audio;
   });
+}
 
-  return Buffer.concat(chunks);
+// ---------- una conexión por voz, reutilizada ----------
+// Antes se abría una conexión nueva con Microsoft por cada frase (~0,8 s de
+// espera cada vez). Ahora se deja abierta y se reutiliza; si lleva 5 minutos
+// sin usarse se cierra.
+const FORMAT = OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3;
+const IDLE_MS = 5 * 60_000;
+const clients = new Map(); // voz -> { tts, ready, lastUsed }
+let idleTimer = null;
+
+async function getClient(voiceName) {
+  let entry = clients.get(voiceName);
+  if (!entry) {
+    entry = { tts: new MsEdgeTTS(), ready: Promise.resolve(), lastUsed: 0 };
+    clients.set(voiceName, entry);
+  }
+  entry.lastUsed = Date.now();
+  // De a una: si ya está abierta y con la misma voz, no hace nada.
+  entry.ready = entry.ready.catch(() => {}).then(() => entry.tts.setMetadata(voiceName, FORMAT));
+  await entry.ready;
+  scheduleIdleClose();
+  return entry.tts;
+}
+
+function dropClient(voiceName) {
+  const entry = clients.get(voiceName);
+  if (!entry) return;
+  clients.delete(voiceName);
+  try {
+    entry.tts.close();
+  } catch {
+    /* ya estaba cerrada */
+  }
+}
+
+function scheduleIdleClose() {
+  if (idleTimer) return;
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    const now = Date.now();
+    for (const [name, entry] of clients) {
+      if (now - entry.lastUsed >= IDLE_MS) dropClient(name);
+    }
+    if (clients.size) scheduleIdleClose();
+  }, IDLE_MS);
+  idleTimer.unref?.();
+}
+
+// Al cerrar la app.
+export function closeVoiceConnections() {
+  for (const name of [...clients.keys()]) dropClient(name);
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
 }

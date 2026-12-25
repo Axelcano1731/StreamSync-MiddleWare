@@ -6,6 +6,7 @@ import { handleEvent as handleAvatarBattle } from './avatarBattleService.js';
 import { handleAlertEvent } from './alertMediaService.js';
 import { handleEntranceEvent } from './entranceService.js';
 import { handleGameActions } from './gameActionsService.js';
+import { isBlocked, hasSpanishBlocked, cleanForSpeech, cutToLength } from './ttsText.js';
 
 /**
  * Event Engine — Processes stream events through configurable rules
@@ -508,15 +509,23 @@ function passesTTSAudience(data, audience) {
 
 function buildTTSEvent(eventType, data, ttsConfig) {
   let text = '';
+  const useSpanishList = ttsConfig.useSpanishList !== false;
+  // El nombre también se revisa (tus palabras y la lista en español): si trae
+  // algo bloqueado, la voz no lo dice.
+  const nameOk = !isBlocked(data.uniqueId, { blockedWords: ttsConfig.blockedWords, useSpanishList });
+  const sayName = ttsConfig.readUsername && nameOk;
 
   switch (eventType) {
-    case 'chat':
+    case 'chat': {
       if ((data.comment || '').startsWith('!')) return null;
       if (!passesTTSAudience(data, ttsConfig.audience)) return null;
-      text = ttsConfig.readUsername
-        ? `${data.uniqueId} dice: ${data.comment}`
-        : data.comment;
+      // Sin enlaces y sin risas eternas; si no queda nada, no se lee.
+      const comment = cleanForSpeech(data.comment);
+      if (!comment) return null;
+      if (useSpanishList && hasSpanishBlocked(comment)) return null;
+      text = sayName ? `${data.uniqueId} dice: ${comment}` : comment;
       break;
+    }
     case 'gift': {
       const count = data.repeatCount || 1;
       const giftName = data.giftName || 'regalo';
@@ -526,22 +535,24 @@ function buildTTSEvent(eventType, data, ttsConfig) {
       if (totalCoins > 0) {
         giftPart += `, ${totalCoins} ${totalCoins === 1 ? 'moneda' : 'monedas'}`;
       }
-      text = ttsConfig.readUsername ? `${data.uniqueId} envió ${giftPart}` : giftPart;
+      text = sayName ? `${data.uniqueId} envió ${giftPart}` : giftPart;
       break;
     }
     case 'follow':
+      if (!nameOk) return null;
       text = `${data.uniqueId} te está siguiendo`;
       break;
     case 'share':
+      if (!nameOk) return null;
       text = `${data.uniqueId} compartió el directo`;
       break;
     default:
       return null;
   }
 
-  if (text.length > ttsConfig.maxLength) {
-    text = `${text.substring(0, ttsConfig.maxLength)}...`;
-  }
+  // Recorta sin partir palabras (antes agregaba «...»).
+  text = cutToLength(text, ttsConfig.maxLength);
+  if (!text) return null;
 
   return {
     id: `tts_${Date.now()}`,

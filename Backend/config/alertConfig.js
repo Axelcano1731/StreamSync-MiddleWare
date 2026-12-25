@@ -120,6 +120,8 @@ const DEFAULT_CONFIG = {
     maxLength: 200,
     filterSpam: true,
     blockedWords: [],
+    // Lista inicial de insultos en español (solo calla la voz). Ver ttsText.js.
+    useSpanishList: true,
     readUsername: true,
     queueMode: 'fifo',
     // Filtro de audiencia para la lectura de comentarios (chat).

@@ -34,6 +34,7 @@ import {
   NO_PERMISSION,
 } from './services/access.js';
 import { isPortAnswering, portBusyError } from './services/portCheck.js';
+import { closeVoiceConnections } from './services/ttsService.js';
 
 // La app de escritorio pregunta si hay un LIVE en curso: no ofrece reiniciar
 // (para actualizarse) en pleno directo.
@@ -329,6 +330,7 @@ export async function stopBackendServer() {
   ipv6Forwarder = null;
 
   disconnectFromTikTok(); // también guarda el progreso del LIVE
+  closeVoiceConnections();
 
   const serverToClose = httpServer;
   const ioToClose = ioInstance;
