@@ -2239,3 +2239,18 @@ button.alert-config-card {
   flex-direction: column;
   gap: 4px;
 }
+
+.mis-reglas {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  line-height: 1.7;
+}
+
+.mis-pausa {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-yellow-soft);
+  color: var(--color-yellow);
+  font-weight: 600;
+}

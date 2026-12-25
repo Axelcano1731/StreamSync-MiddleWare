@@ -141,6 +141,30 @@ test('pausar alertas: cada toque cambia, y también se puede decir cuál', async
   assert.equal(estados.at(-1).pausadas, false);
 });
 
+test('desde el panel también se salta y se pausa (sin la clave de los botones)', async () => {
+  panel.received.length = 0;
+  let res = await panel.emitWithAck('controlAlertas', { accion: 'pausar' });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(res.pausadas, true);
+  res = await panel.emitWithAck('controlAlertas', { accion: 'saltar' });
+  assert.equal(res.ok, true);
+  res = await panel.emitWithAck('controlAlertas', { accion: 'seguir' });
+  assert.equal(res.pausadas, false);
+  const recibidas = (await waitFor(panel, 'alertControl', 3)).map((c) => c.accion);
+  assert.deepEqual(recibidas, ['pausar', 'saltar', 'seguir']);
+  res = await panel.emitWithAck('controlAlertas', { accion: 'callar-voz' });
+  assert.equal(res.ok, false, 'solo saltar, pausar y seguir');
+
+  // Una página (sin la clave del panel) no puede.
+  const pagina = await connectSocket(base);
+  try {
+    res = await pagina.emitWithAck('controlAlertas', { accion: 'pausar' });
+    assert.equal(res.ok, false);
+  } finally {
+    pagina.close();
+  }
+});
+
 test('tocar un sonido: por nombre del archivo o del sticker, sin esperar el cooldown', async () => {
   panel.received.length = 0;
   let res = await call('sonido', '&nombre=pedo');

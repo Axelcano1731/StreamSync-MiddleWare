@@ -67,6 +67,7 @@ export default function MisAlertasPanel() {
   const [estado, setEstado] = useState(null);
   const [carpeta, setCarpeta] = useState("");
   const [importando, setImportando] = useState(false);
+  const [pausadas, setPausadas] = useState(false);
 
   const cargar = useCallback(() => {
     socket.emit("getMisAlertas", (s) => {
@@ -79,10 +80,14 @@ export default function MisAlertasPanel() {
   useEffect(() => {
     cargar();
     const onConfig = (config) => setEstado((s) => (s ? { ...s, config } : s));
+    // Pausa de alertas (botones del celular, Stream Deck o este panel).
+    const onControl = (c) => typeof c?.pausadas === "boolean" && setPausadas(c.pausadas);
     socket.on("misAlertasConfig", onConfig);
+    socket.on("alertControl", onControl);
     socket.on("connect", cargar);
     return () => {
       socket.off("misAlertasConfig", onConfig);
+      socket.off("alertControl", onControl);
       socket.off("connect", cargar);
     };
   }, [cargar]);
@@ -102,6 +107,14 @@ export default function MisAlertasPanel() {
   const guardar = useCallback((cambio) => {
     socket.emit("updateMisAlertas", cambio, (res) => {
       if (res?.ok) setEstado((s) => ({ ...s, config: res.config }));
+    });
+  }, []);
+
+  const control = useCallback((accion) => {
+    socket.emit("controlAlertas", { accion }, (res) => {
+      if (!res?.ok) return;
+      setPausadas(res.pausadas);
+      avisar(res.mensaje, "info", "alertas-control");
     });
   }, []);
 
@@ -251,6 +264,49 @@ export default function MisAlertasPanel() {
               <span className="sim-hint">Si estaba en 0, recarga la fuente en Streamlabs para que empiece a asomarse.</span>
             </div>
           )}
+        </div>
+      )}
+
+      {estado.importada && (
+        <div className="panel">
+          <div className="panel-header">
+            <div className="panel-title">🚦 Orden de las alertas</div>
+            <div className="boton-acciones">
+              <button className="btn" onClick={() => control("saltar")}>⏭ Saltar la que se ve</button>
+              <button
+                className={`btn ${pausadas ? "btn-primary" : ""}`}
+                onClick={() => control(pausadas ? "seguir" : "pausar")}
+              >
+                {pausadas ? "▶ Seguir" : "⏸ Pausar"}
+              </button>
+            </div>
+          </div>
+          {pausadas && (
+            <div className="mis-pausa">⏸ Alertas en pausa: las que lleguen esperan hasta que toques «Seguir».</div>
+          )}
+          <ul className="mis-reglas">
+            <li>Los regalos grandes salen primero (el más grande antes).</li>
+            <li>El mismo regalo de la misma persona sale en una sola alerta: «x5».</li>
+            <li>3 o más del mismo tipo salen juntas, como ya hacía tu página.</li>
+            <li>Si una alerta ya saldría más de 30 segundos tarde, no sale. El tiempo en pausa no cuenta.</li>
+          </ul>
+          <div className="sim-row">
+            <label className="form-label" htmlFor="mis-grande">Regalo grande desde (monedas en total)</label>
+            <input
+              id="mis-grande"
+              type="number"
+              min="1"
+              max="1000000"
+              className="form-input"
+              defaultValue={config.regaloGrande}
+              key={`grande-${config.regaloGrande}`}
+              onBlur={(e) => Number(e.target.value) !== config.regaloGrande && guardar({ regaloGrande: Number(e.target.value) })}
+            />
+            <span className="sim-hint">
+              Cuenta el total: 5 Donas de 30 monedas = 150. Saltar y pausar también están en 📱 Botones (celular y
+              Stream Deck).
+            </span>
+          </div>
         </div>
       )}
     </div>

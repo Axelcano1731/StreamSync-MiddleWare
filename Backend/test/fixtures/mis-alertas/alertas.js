@@ -3,7 +3,7 @@
 const STREAMSYNC = 'http://localhost:3000';
 const ALERTAS = {
   seguidor:   { video: 'seguidor.webm', sonido: 'seguidor.mp3', texto: 1.2, varios: 'variosSeguidores' },
-  rosa:       { video: 'rosa.webm', texto: .55, corrido: true },
+  rosa:       { video: 'rosa.webm', texto: .55, corrido: true, varios: 'variosRosas' },
   regalo:     { video: 'regalo.webm', sonido: 'regalo.mp3', texto: 1.12 },
   suscriptor: { video: 'sub.webm', sonido: 'sub.mp3', texto: 1.05 },
 };

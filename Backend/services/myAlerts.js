@@ -114,6 +114,7 @@ function load() {
     encendido: raw.encendido !== false,
     textos: raw.textos && typeof raw.textos === 'object' ? raw.textos : {},
     apagadas: raw.apagadas && typeof raw.apagadas === 'object' ? raw.apagadas : {},
+    regaloGrande: clampBig(raw.regaloGrande) ?? DEFAULT_BIG_GIFT,
   };
   return settings;
 }
@@ -126,7 +127,13 @@ function save(next) {
 // Lo que necesita la página (y el panel para editar).
 export function getMyAlertsConfig() {
   const s = load();
-  return { encendido: s.encendido, textos: { ...s.textos }, apagadas: { ...s.apagadas }, tipos: [...s.tipos] };
+  return {
+    encendido: s.encendido,
+    textos: { ...s.textos },
+    apagadas: { ...s.apagadas },
+    tipos: [...s.tipos],
+    regaloGrande: s.regaloGrande,
+  };
 }
 
 export function getMyAlertsState(host) {
@@ -156,11 +163,22 @@ const clampNumber = (key, value) => {
   return n;
 };
 
+// Regalo «grande» (pasa primero en la cola de la página): monedas en total.
+const DEFAULT_BIG_GIFT = 100;
+const MAX_BIG_GIFT = 1_000_000;
+function clampBig(value) {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(MAX_BIG_GIFT, Math.max(1, Math.round(n)));
+}
+
 // Cambios desde el panel. Solo se aceptan frases y números que ya existen.
 export function updateMyAlertsConfig(partial = {}) {
   const s = load();
   const next = { ...s, textos: { ...s.textos }, apagadas: { ...s.apagadas } };
   if (typeof partial.encendido === 'boolean') next.encendido = partial.encendido;
+  if (partial.regaloGrande != null) next.regaloGrande = clampBig(partial.regaloGrande) ?? s.regaloGrande;
   if (partial.textos && typeof partial.textos === 'object') {
     for (const [key, value] of Object.entries(partial.textos)) {
       if (!Object.prototype.hasOwnProperty.call(s.textos, key)) continue;
@@ -300,7 +318,7 @@ export function textosScript() {
     '// Generado por StreamSync con lo que elegiste en «Mis alertas».',
     '// Para cambiar frases o volumen, usa el panel de StreamSync (no este archivo).',
     `const TEXTOS = ${JSON.stringify(cfg.textos, null, 2)};`,
-    `const STREAMSYNC_AJUSTES = ${JSON.stringify({ encendido: cfg.encendido, apagadas: cfg.apagadas })};`,
+    `const STREAMSYNC_AJUSTES = ${JSON.stringify({ encendido: cfg.encendido, apagadas: cfg.apagadas, regaloGrande: cfg.regaloGrande })};`,
     '',
   ].join('\n');
 }

@@ -8,6 +8,7 @@ const TEXTOS = {
   regalo:     'mandó {regalo}',
   regalos:    'mandó {regalo} x{cantidad}',
   variosSeguidores: 'se unieron a la prueba', // varios a la vez
+  variosRosas: 'trajeron rosas',
   web: 'visita http://ejemplo.invalid', /* las direcciones no rompen nada */
 
   volumen: 0.9, // de 0 a 1

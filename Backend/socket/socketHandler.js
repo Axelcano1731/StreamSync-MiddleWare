@@ -31,7 +31,7 @@ import { canCommand, NO_PERMISSION } from '../services/access.js';
 import { getLivesDir } from '../services/liveRecorder.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
-import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState } from '../services/remoteButtons.js';
+import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState, runAction } from '../services/remoteButtons.js';
 import { initMyAlerts, importMyAlerts, getMyAlertsState, updateMyAlertsConfig, getMyAlertsConfig } from '../services/myAlerts.js';
 
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
@@ -263,6 +263,16 @@ export default function socketHandler(io) {
       const { callback } = resolveCallback(arg1, arg2);
       changeButtonsKey();
       if (callback) callback({ ok: true, ...buttonsInfo(socket.handshake.headers.host) });
+    });
+
+    // Saltar / pausar / seguir desde el panel (lo mismo que los botones).
+    on('controlAlertas', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const accion = payload?.accion;
+      if (!['saltar', 'pausar', 'seguir'].includes(accion)) throw new Error('Esa orden no existe.');
+      const res =
+        accion === 'saltar' ? runAction('saltar-alerta') : runAction('pausar-alertas', { estado: accion });
+      if (callback) callback({ ok: res.status === 200, mensaje: res.text, pausadas: getAlertControlState().pausadas });
     });
 
     // «Mis alertas»: ver, importar la carpeta y cambiar frases/volumen/encendido.
