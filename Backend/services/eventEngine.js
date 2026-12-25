@@ -13,7 +13,10 @@ import { handleGameActions } from './gameActionsService.js';
  * Includes chat command processing, alert rendering, TTS and webhooks.
  */
 
+// Últimas alertas que salieron (solo para consultarlas). Antes se guardaban
+// TODAS y nunca se borraban: en un LIVE largo la memoria subía sin parar.
 let eventQueue = [];
+const MAX_RECENT_ALERTS = 100;
 let ioRef = null;
 
 const spamTracker = new Map();
@@ -480,6 +483,7 @@ export function processEvent(eventType, data) {
 
   const alertEvent = createAlertEvent(eventType, data, alertConfig);
   eventQueue.push(alertEvent);
+  if (eventQueue.length > MAX_RECENT_ALERTS) eventQueue.shift();
   emitAlert(alertEvent);
 
   if (alertConfig.tts && config.tts.enabled) {
