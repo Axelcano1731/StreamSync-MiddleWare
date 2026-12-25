@@ -13,6 +13,9 @@ export function StickerSoundsProvider({ children }) {
   const [chatStickers, setChatStickers] = useState([]); // [{ emoteId, image, count }]
   const [recentGifts, setRecentGifts] = useState([]); // [{ name, image }]
   const [lastTriggered, setLastTriggered] = useState(null);
+  // Stickers guardados en la biblioteca que llegaron nuevos y no tienen sonido
+  // (la pastilla roja del menú). Lo manda el servidor.
+  const [nuevosSinSonido, setNuevosSinSonido] = useState(0);
   const [antiSpam, setAntiSpam] = useState(() => {
     const v = localStorage.getItem("stickerAntiSpam");
     return v === null ? true : v === "true";
@@ -112,18 +115,25 @@ export function StickerSoundsProvider({ children }) {
       audio.play().catch(() => {});
     };
 
+    const handleLibrary = (info) => {
+      if (typeof info?.nuevosSinSonido === "number") setNuevosSinSonido(info.nuevosSinSonido);
+    };
+
     socket.on("emote", handleEmote);
     socket.on("gift", handleGift);
     socket.on("stickerSound", handleStickerSound);
+    socket.on("stickerLibrary", handleLibrary);
     return () => {
       socket.off("emote", handleEmote);
       socket.off("gift", handleGift);
       socket.off("stickerSound", handleStickerSound);
+      socket.off("stickerLibrary", handleLibrary);
     };
   }, []);
 
   const value = {
     chatStickers,
+    nuevosSinSonido,
     recentGifts,
     lastTriggered,
     antiSpam,

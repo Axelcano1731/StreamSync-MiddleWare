@@ -85,6 +85,23 @@
   background: transparent;
 }
 
+.sidebar-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #ef4444;
+  color: white;
+  font-size: 0.5em;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .sidebar-item:hover {
   background: var(--bg-glass);
   color: var(--text-secondary);
@@ -1575,6 +1592,29 @@ input[type="range"]::-webkit-slider-thumb {
   color: white;
   padding: 1px 5px;
   border-radius: 8px;
+}
+
+.sticker-card-new {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  font-size: 0.55em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #f59e0b;
+  color: #1a1a1a;
+  padding: 1px 5px;
+  border-radius: 8px;
+}
+
+.sticker-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 0.8em;
+  color: var(--text-secondary);
+  cursor: pointer;
 }
 
 .sticker-thumb {

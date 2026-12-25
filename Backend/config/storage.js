@@ -26,8 +26,14 @@ const lastBackupAt = new Map(); // nombre -> momento de la última copia en esta
 
 // ---- Avisos para la pantalla ----
 
-export function addNotice(level, message) {
-  const notice = { id: `aviso_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, level, message, at: Date.now() };
+// Con `id`, el aviso reemplaza al anterior que tenga el mismo id (en la lista
+// y en pantalla): sirve para avisos que se repiten, como «3 stickers nuevos».
+export function addNotice(level, message, { id } = {}) {
+  const notice = { id: id || `aviso_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, level, message, at: Date.now() };
+  if (id) {
+    const old = notices.findIndex((n) => n.id === id);
+    if (old >= 0) notices.splice(old, 1);
+  }
   notices.push(notice);
   if (notices.length > 50) notices.shift();
   const log = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;

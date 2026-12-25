@@ -82,7 +82,8 @@ export function createMediaJsonStore({ fileName, category }) {
       else delete all[key];
       throw err;
     }
-    if (before) cleanupReplaced(before, all);
+    // Solo se borran archivos de su propia carpeta (nunca los de otra parte).
+    if (before) cleanupReplaced(before, all, { category });
     return all;
   }
 

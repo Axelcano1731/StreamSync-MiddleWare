@@ -4,6 +4,10 @@ import { useStickerSounds } from "../context/stickerSoundsStore";
 // Misma dirección y puerto que el resto de paneles (antes estaba fija en
 // http://localhost:3000).
 import { mediaSrc, BACKEND_URL } from "../services/backend";
+import socket from "../services/socketService";
+
+const fecha = (ms) =>
+  ms ? new Date(ms).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : "";
 
 export default function StickerSoundsPanel() {
   // Estado compartido (vive en el provider, persiste entre pestañas y reproduce
@@ -31,6 +35,49 @@ export default function StickerSoundsPanel() {
   const [saving, setSaving] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef(null);
+
+  // Biblioteca: todos los stickers que han llegado a tus LIVE (guardados en el
+  // equipo), para ponerles sonido aunque no estés en vivo.
+  const [library, setLibrary] = useState([]);
+  const [libraryLoaded, setLibraryLoaded] = useState(false);
+  // Los que eran «nuevos» al abrir esta página (se siguen marcando mientras
+  // está abierta, aunque el servidor ya los cuente como vistos).
+  const [nuevosAqui, setNuevosAqui] = useState(() => new Set());
+  const [soloSinSonido, setSoloSinSonido] = useState(false);
+
+  const loadLibrary = useCallback(async () => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/sticker-sounds/library`);
+      const data = await res.json();
+      const list = Array.isArray(data?.stickers) ? data.stickers : [];
+      setLibrary(list);
+      setLibraryLoaded(true);
+      const nuevos = list.filter((s) => s.nuevo && !s.hasSound).map((s) => s.key);
+      if (nuevos.length) {
+        setNuevosAqui((prev) => new Set([...prev, ...nuevos]));
+        // Ya los viste: la pastilla del menú se apaga.
+        fetch(`${BACKEND_URL}/api/sticker-sounds/library/seen`, { method: "POST" }).catch(() => {});
+      }
+    } catch {
+      setLibraryLoaded(true);
+    }
+  }, []);
+
+  // Al abrir la página y cada vez que llega un sticker nuevo (o se guarda su
+  // imagen). Se espera un momento para no pedir la lista en cada evento.
+  useEffect(() => {
+    loadLibrary();
+    let timer = null;
+    const onChange = () => {
+      clearTimeout(timer);
+      timer = setTimeout(loadLibrary, 1500);
+    };
+    socket.on("stickerLibrary", onChange);
+    return () => {
+      clearTimeout(timer);
+      socket.off("stickerLibrary", onChange);
+    };
+  }, [loadLibrary]);
 
   // Fetch configured mappings + gift catalog on mount
   useEffect(() => {
@@ -66,14 +113,31 @@ export default function StickerSoundsPanel() {
     return list;
   }, [availableGifts, recentGifts, search]);
 
+  const emoteList = useMemo(() => {
+    const fromLibrary = library.map((s) => ({
+      emoteId: s.key,
+      image: s.image,
+      count: s.count,
+      firstSeen: s.firstSeen,
+      lastSeen: s.lastSeen,
+    }));
+    const known = new Set(fromLibrary.map((s) => s.emoteId));
+    const recientes = chatStickers
+      .filter((s) => !known.has(s.emoteId))
+      .map((s) => ({ ...s, firstSeen: Date.now(), lastSeen: Date.now() }));
+    let list = [...recientes, ...fromLibrary];
+    if (soloSinSonido) list = list.filter((s) => !mappings[s.emoteId]);
+    return list;
+  }, [library, chatStickers, soloSinSonido, mappings]);
+
   const selectGift = useCallback((gift) => {
     setSelected({ key: gift.name, label: gift.name, image: gift.image || null, type: "gift" });
   }, []);
 
-  const selectEmote = useCallback((sticker, index) => {
+  const selectEmote = useCallback((sticker) => {
     setSelected({
       key: sticker.emoteId,
-      label: `Sticker de chat #${index + 1}`,
+      label: sticker.firstSeen ? `Sticker de chat · visto el ${fecha(sticker.firstSeen)}` : "Sticker de chat",
       image: sticker.image || null,
       type: "emote",
     });
@@ -196,7 +260,7 @@ export default function StickerSoundsPanel() {
             </div>
             <div className="panel-subtitle">
               {mode === "emotes"
-                ? "Los stickers aparecen aquí cuando alguien los envía en el chat"
+                ? "Todos los stickers que han llegado a tus LIVE · click para asignar sonido"
                 : "Catálogo de regalos del Live · click para asignar sonido"}
             </div>
           </div>
@@ -227,19 +291,32 @@ export default function StickerSoundsPanel() {
           />
         )}
 
+        {mode === "emotes" && (library.length > 0 || chatStickers.length > 0) && (
+          <label className="sticker-filter">
+            <input
+              type="checkbox"
+              checked={soloSinSonido}
+              onChange={(e) => setSoloSinSonido(e.target.checked)}
+            />
+            Ver solo los que no tienen sonido
+          </label>
+        )}
+
         {mode === "emotes" ? (
-          chatStickers.length > 0 ? (
+          emoteList.length > 0 ? (
             <div className="sticker-gallery">
-              {chatStickers.map((s, i) => {
+              {emoteList.map((s) => {
                 const hasSound = !!mappings[s.emoteId];
                 const isSel = selected?.key === s.emoteId;
+                const esNuevo = !hasSound && nuevosAqui.has(s.emoteId);
                 return (
                   <button
                     key={s.emoteId}
                     className={`sticker-card ${isSel ? "selected" : ""} ${hasSound ? "has-sound" : ""}`}
-                    onClick={() => selectEmote(s, i)}
-                    title="Click para asignar un sonido"
+                    onClick={() => selectEmote(s)}
+                    title={`Enviado ${s.count || 1} ${s.count === 1 ? "vez" : "veces"}${s.lastSeen ? ` · última vez: ${fecha(s.lastSeen)}` : ""}. Click para asignar un sonido`}
                   >
+                    {esNuevo && <span className="sticker-card-new">NUEVO</span>}
                     {hasSound && <span className="sticker-card-badge">🔊</span>}
                     <StickerThumb image={s.image} name="sticker" large />
                     {s.count > 1 && <span className="sticker-card-cost">×{s.count}</span>}
@@ -251,10 +328,19 @@ export default function StickerSoundsPanel() {
             <div className="empty-state">
               <div className="empty-state-icon">🎟️</div>
               <div className="empty-state-text">
-                Aún no se han enviado stickers en el chat.
-                <br />
-                Conéctate a tu Live y, cuando alguien envíe un sticker (o lo
-                envíes tú), aparecerá aquí para asignarle un sonido.
+                {soloSinSonido && library.length > 0 ? (
+                  <>Todos tus stickers ya tienen sonido. 🎉</>
+                ) : !libraryLoaded ? (
+                  <>Cargando tus stickers…</>
+                ) : (
+                  <>
+                    Aún no hay stickers guardados.
+                    <br />
+                    Cuando alguien envíe un sticker en tu LIVE, queda guardado
+                    aquí (también después del LIVE) para que le pongas sonido
+                    cuando quieras.
+                  </>
+                )}
               </div>
             </div>
           )
@@ -563,7 +649,7 @@ export default function StickerSoundsPanel() {
           <div className="panel-title">ℹ️ Cómo usar</div>
           <ol className="info-list">
             <li>Conecta tu TikTok Live</li>
-            <li>Cuando alguien envíe un sticker en el chat, aparecerá en "Tus Stickers de Chat"</li>
+            <li>Cada sticker que envíen en el chat queda guardado en "Tus Stickers de Chat", también cuando no estás en vivo</li>
             <li>Haz click en el sticker y elige un audio (MP3, WAV, OGG...)</li>
             <li>El sonido sonará solo cada vez que envíen ese sticker</li>
           </ol>
@@ -574,8 +660,10 @@ export default function StickerSoundsPanel() {
 }
 
 // Sticker thumbnail with graceful fallback to an emoji when the image fails.
-function StickerThumb({ image, name, large }) {
+function StickerThumb({ image: rawImage, name, large }) {
   const [failed, setFailed] = useState(false);
+  // Las imágenes guardadas en el equipo llegan como "/media/...".
+  const image = mediaSrc(rawImage);
   const cls = large ? "sticker-thumb sticker-thumb-lg" : "sticker-thumb";
   if (!image || failed) {
     return <span className={`${cls} sticker-thumb-fallback`} aria-label={name}>🎟️</span>;

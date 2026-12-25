@@ -70,10 +70,28 @@ export function saveDataUrl(category, dataUrl) {
   if (!head) throw new Error('El archivo no tiene un formato válido');
   const mime = (head[1] || 'application/octet-stream').toLowerCase();
   const buffer = Buffer.from(dataUrl.slice(head[0].length), 'base64');
-  if (buffer.length === 0) throw new Error('El archivo está vacío');
+  return saveBuffer(category, buffer, EXT_BY_MIME[mime] || 'bin');
+}
+
+// Qué tipo de imagen es, mirando sus primeros bytes (no lo que diga quien la
+// manda). Devuelve la extensión o null si no es una imagen conocida.
+export function imageTypeOf(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
+  if (buffer[0] === 0x89 && buffer.toString('latin1', 1, 4) === 'PNG') return 'png';
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'jpg';
+  if (buffer.toString('latin1', 0, 4) === 'GIF8') return 'gif';
+  if (buffer.toString('latin1', 0, 4) === 'RIFF' && buffer.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  if (buffer.toString('latin1', 4, 12) === 'ftypavif') return 'avif';
+  return null;
+}
+
+// Guarda un archivo (ya en memoria) en <datos>/media/<categoría>/ y devuelve
+// su dirección /media/...
+export function saveBuffer(category, buffer, ext = 'bin') {
+  if (!buffer || buffer.length === 0) throw new Error('El archivo está vacío');
 
   const hash = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 24);
-  const name = `${hash}.${EXT_BY_MIME[mime] || 'bin'}`;
+  const name = `${hash}.${ext}`;
   const dir = path.join(mediaRoot(), category);
   const full = path.join(dir, name);
   fs.mkdirSync(dir, { recursive: true });
@@ -113,8 +131,12 @@ export function collectMediaUrls(all) {
 }
 
 // Borra el archivo de una dirección si ya ninguna entrada lo usa.
-export function removeIfUnused(url, all) {
+// Con `category`, solo borra archivos de esa carpeta: así un ajuste que usa
+// una imagen de otra parte (por ejemplo, la de la biblioteca de stickers)
+// nunca la borra al cambiar o eliminarse.
+export function removeIfUnused(url, all, { category } = {}) {
   if (!isMediaUrl(url)) return false;
+  if (category && !url.startsWith(`${MEDIA_URL_PREFIX}${category}/`)) return false;
   if (collectMediaUrls(all).has(url)) return false;
   const full = mediaPathFromUrl(url);
   if (!full) return false;
@@ -128,9 +150,9 @@ export function removeIfUnused(url, all) {
 
 // Borra los archivos que dejó de usar una entrada al cambiar (comparando la
 // versión anterior con la nueva y con el resto de entradas).
-export function cleanupReplaced(before, all) {
+export function cleanupReplaced(before, all, { category } = {}) {
   if (!before || typeof before !== 'object') return;
   for (const value of Object.values(before)) {
-    if (isMediaUrl(value)) removeIfUnused(value, all);
+    if (isMediaUrl(value)) removeIfUnused(value, all, { category });
   }
 }

@@ -29,6 +29,7 @@ import { initGameActions } from '../services/gameActionsService.js';
 import { getNotices, onNotice } from '../config/storage.js';
 import { canCommand, NO_PERMISSION } from '../services/access.js';
 import { getLivesDir } from '../services/liveRecorder.js';
+import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
 // consultas que no cambian nada.
@@ -64,6 +65,8 @@ export default function socketHandler(io) {
 
   // Avisos para la pantalla (archivo recuperado, no se pudo guardar...).
   onNotice((notice) => io.emit('aviso', notice));
+  // Biblioteca de stickers: cuántos nuevos sin sonido hay (para la pastilla del menú).
+  onStickerLibraryChange((info) => io.emit('stickerLibrary', info));
 
   const webhookEmitter = getWebhookEmitter();
   webhookEmitter.on('delivery', (entry) => {
@@ -139,6 +142,7 @@ export default function socketHandler(io) {
     // se acaba de abrir.
     socket.emit('avisos', getNotices().filter((n) => Date.now() - n.at < 30 * 60 * 1000));
     socket.emit('minecraftStatus', getMinecraftStatus());
+    socket.emit('stickerLibrary', { nuevosSinSonido: countNewWithoutSound() });
     // Estado actual de la conexión (si el panel se abre con el LIVE ya
     // conectado o esperando, lo ve al instante).
     socket.emit('status', getConnectionStatus());

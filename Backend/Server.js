@@ -23,6 +23,7 @@ import { mediaRoot } from './services/mediaStore.js';
 import { preloadAlertMedia } from './services/alertMediaService.js';
 import { preloadEntrances } from './services/entranceService.js';
 import { preloadStickerSounds } from './services/stickerSoundService.js';
+import { preloadStickerLibrary, flushStickerLibrary } from './services/stickerLibrary.js';
 import {
   configureAccess,
   setAccessPort,
@@ -234,6 +235,7 @@ export async function startBackendServer({
   preloadAlertMedia();
   preloadEntrances();
   preloadStickerSounds();
+  preloadStickerLibrary();
 
   configureAccess({ controlKey, trustDevOrigins });
   appInstance = createApp({ testRoutes });
@@ -331,6 +333,7 @@ export async function stopBackendServer() {
 
   disconnectFromTikTok(); // también guarda el progreso del LIVE
   closeVoiceConnections();
+  flushStickerLibrary();
 
   const serverToClose = httpServer;
   const ioToClose = ioInstance;

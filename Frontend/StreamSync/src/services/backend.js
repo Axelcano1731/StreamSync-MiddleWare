@@ -35,6 +35,8 @@ const NOT_A_SAVE = [
   (path) => path.startsWith("/api/spotify/"),
   (path) => path.endsWith("/test"),
   (path) => path.endsWith("/ping"),
+  // Marcar como vistos los stickers nuevos (pasa solo al abrir la lista).
+  (path) => path.endsWith("/library/seen"),
 ];
 
 async function errorMessage(res) {

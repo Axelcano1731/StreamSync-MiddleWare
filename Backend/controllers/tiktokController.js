@@ -13,6 +13,7 @@ import { getConfig, updateConfig } from "../config/alertConfig.js";
 import { processEvent } from "../services/eventEngine.js";
 import { trackEvent } from "../services/statsTracker.js";
 import { getStickerSoundForGift } from "../services/stickerSoundService.js";
+import { seeSticker } from "../services/stickerLibrary.js";
 import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
 import { isDuplicateMessage, isFirstFollow } from "../services/eventGuard.js";
 import { recordRaw } from "../services/liveRecorder.js";
@@ -473,6 +474,9 @@ function attachEventHandlers(connection, io, isStale) {
       // El CHAT es la fuente principal: marca el sticker para que el evento
       // EMOTE no lo vuelva a disparar si llega justo después.
       markEmoteEmitted(user, key);
+
+      // Queda guardado en la biblioteca (para ponerle sonido sin estar en vivo).
+      seeSticker({ key, image: st.emoteImage });
     }
   });
 
@@ -680,6 +684,7 @@ function attachEventHandlers(connection, io, isStale) {
         }
 
         markEmoteEmitted(userId, key);
+        seeSticker({ key, image: emoteImage });
       }
     } catch (err) {
       console.error("Error procesando EMOTE:", err);

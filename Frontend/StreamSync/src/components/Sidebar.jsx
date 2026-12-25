@@ -1,4 +1,5 @@
 import React from "react";
+import { useStickerSounds } from "../context/stickerSoundsStore";
 
 const NAV_ITEMS = [
   { key: "dashboard", icon: "📊", label: "Dashboard" },
@@ -20,6 +21,10 @@ const NAV_ITEMS = [
 const BOTTOM_ITEMS = [{ key: "settings", icon: "⚙️", label: "Configuración" }];
 
 export default function Sidebar({ currentPage, onNavigate }) {
+  // Pastilla roja: stickers nuevos que todavía no tienen sonido.
+  const { nuevosSinSonido } = useStickerSounds();
+  const badges = { stickers: nuevosSinSonido };
+
   return (
     <nav className="sidebar">
       <div className="sidebar-logo">S</div>
@@ -32,7 +37,17 @@ export default function Sidebar({ currentPage, onNavigate }) {
             onClick={() => onNavigate(item.key)}
           >
             {item.icon}
-            <span className="sidebar-tooltip">{item.label}</span>
+            {badges[item.key] > 0 && (
+              <span className="sidebar-badge" aria-label={`${badges[item.key]} stickers nuevos sin sonido`}>
+                {badges[item.key] > 99 ? "99+" : badges[item.key]}
+              </span>
+            )}
+            <span className="sidebar-tooltip">
+              {item.label}
+              {badges[item.key] > 0 && item.key === "stickers"
+                ? ` · ${badges[item.key]} nuevo${badges[item.key] === 1 ? "" : "s"} sin sonido`
+                : ""}
+            </span>
           </button>
         ))}
       </div>

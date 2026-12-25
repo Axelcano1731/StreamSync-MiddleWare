@@ -7,6 +7,12 @@ import {
   deleteStickerSound,
 } from '../services/stickerSoundService.js';
 import { getAvailableGiftsList } from '../services/tiktokService.js';
+import {
+  getStickerLibrary,
+  countNewWithoutSound,
+  markStickersSeen,
+  notifyStickerLibraryChange,
+} from '../services/stickerLibrary.js';
 
 const router = express.Router();
 
@@ -18,6 +24,18 @@ router.get('/', (_req, res) => {
 // para que el usuario los seleccione visualmente sin escribir el nombre.
 router.get('/available-gifts', (_req, res) => {
   res.json(getAvailableGiftsList());
+});
+
+// Biblioteca: todos los stickers vistos en algún LIVE (con su imagen), para
+// ponerles sonido aunque no esté en vivo.
+router.get('/library', (_req, res) => {
+  res.json({ stickers: getStickerLibrary(), nuevosSinSonido: countNewWithoutSound() });
+});
+
+// El panel abrió la lista: los stickers nuevos dejan de contar como nuevos.
+router.post('/library/seen', (_req, res) => {
+  markStickersSeen();
+  res.json({ ok: true, nuevosSinSonido: countNewWithoutSound() });
 });
 
 router.post('/', (req, res) => {
@@ -35,6 +53,7 @@ router.post('/', (req, res) => {
     enabled: true,
     cooldownSec: Number.isFinite(Number(cooldownSec)) ? Number(cooldownSec) : null,
   });
+  notifyStickerLibraryChange(); // cambia la cuenta de «nuevos sin sonido»
   res.json(updated);
 });
 
@@ -57,6 +76,7 @@ router.patch('/:giftName', (req, res) => {
 router.delete('/:giftName', (req, res) => {
   const giftName = decodeURIComponent(req.params.giftName);
   const updated = deleteStickerSound(giftName);
+  notifyStickerLibraryChange();
   res.json(updated);
 });
 
