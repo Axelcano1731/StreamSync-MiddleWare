@@ -2395,3 +2395,273 @@ button.alert-config-card {
   color: var(--color-yellow);
   font-weight: 600;
 }
+
+/* ---------- Mis LIVE (3.1) ---------- */
+:root {
+  /* Colores de la gráfica, revisados para el fondo oscuro del panel
+     (también se distinguen con daltonismo). */
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-rejilla: #2c2c36;
+  --viz-base: #474752;
+}
+
+.lives-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.lives-filtro {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.lives-filtro select {
+  width: auto;
+  padding: 6px 10px;
+}
+
+.lives-tabla-caja {
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.lives-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lives-tabla th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-light);
+  white-space: nowrap;
+}
+
+.lives-tabla td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.lives-tabla-num td,
+.lives-tabla-num th {
+  font-variant-numeric: tabular-nums;
+}
+
+.lives-lista tbody tr {
+  cursor: pointer;
+}
+
+.lives-lista tbody tr:hover {
+  background: var(--bg-glass);
+}
+
+.lives-elegido {
+  background: var(--accent-glow);
+}
+
+.lives-vivo {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-red-soft);
+  color: var(--color-red);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lives-cifras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lives-cifra {
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.lives-cifra-valor {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.lives-cifra-nombre {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.lives-series,
+.lives-rapidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.btn-chico {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.lives-grafica-titulo {
+  margin: 4px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.lives-etiqueta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lives-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.lives-campo-nota {
+  flex: 1;
+  min-width: 220px;
+}
+
+.lives-rapidas {
+  width: 100%;
+  margin: 0;
+}
+
+.lives-llave {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.lives-pct {
+  color: var(--text-secondary);
+}
+
+.lives-comparar {
+  margin-bottom: 14px;
+}
+
+.grafica {
+  margin-bottom: 8px;
+}
+
+.grafica-caja {
+  position: relative;
+}
+
+.grafica-caja svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+
+.grafica-rejilla {
+  stroke: var(--viz-rejilla);
+  stroke-width: 1;
+}
+
+.grafica-base {
+  stroke: var(--viz-base);
+  stroke-width: 1;
+}
+
+.grafica-eje {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grafica-marca {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.grafica-cursor {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.grafica-punto {
+  stroke: var(--bg-secondary);
+  stroke-width: 2;
+}
+
+.grafica-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.grafica-leyenda i,
+.grafica-tip-fila i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.grafica-tip {
+  position: absolute;
+  top: 6px;
+  min-width: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.grafica-tip-titulo {
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.grafica-tip-fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.grafica-tip-fila span {
+  color: var(--text-secondary);
+}
+
+.btn-chico,
+.lives-acciones .btn,
+.lives-etiqueta .btn {
+  width: auto;
+}

@@ -30,6 +30,7 @@ import { getNotices, onNotice } from '../config/storage.js';
 import { canCommand, isLocalFileOrigin, NO_PERMISSION } from '../services/access.js';
 import { getPreparar, openPrograms, updatePrograms, noteAlertPage } from '../services/preparar.js';
 import { getLivesDir } from '../services/liveRecorder.js';
+import { listLives, getLive, updateLiveNote, exportLivesCsv } from '../services/misLives.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
 import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState, runAction } from '../services/remoteButtons.js';
@@ -464,6 +465,32 @@ export default function socketHandler(io) {
     // que no puede abrir carpetas de Windows por su cuenta).
     on('getLivesFolder', (callback) => {
       if (typeof callback === 'function') callback({ path: getLivesDir() });
+    });
+
+    // «Mis LIVE»: la lista, un LIVE con sus minutos, su etiqueta/nota y la
+    // tabla para Excel. Solo el panel (con clave).
+    on('verMisLives', async (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      const result = await listLives();
+      if (callback) callback(result);
+    });
+
+    on('verLive', async (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = await getLive(typeof payload === 'string' ? payload : payload?.id);
+      if (callback) callback(result);
+    });
+
+    on('updateNotaLive', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = updateLiveNote(payload?.id, { etiqueta: payload?.etiqueta, nota: payload?.nota });
+      if (callback) callback(result);
+    });
+
+    on('exportarMisLives', async (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      const result = await exportLivesCsv();
+      if (callback) callback(result);
     });
 
     on('getSpotifyStatus', (callback) => {

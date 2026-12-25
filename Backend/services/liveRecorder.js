@@ -46,6 +46,11 @@ export function getLivesDir() {
   return path.join(getDataDir(), 'lives');
 }
 
+// Carpeta del LIVE que se está guardando (o el último, si ya terminó).
+export function getRecordingFolder() {
+  return folder;
+}
+
 // ---------- formato ----------
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -70,6 +75,8 @@ function cell(value) {
   return /[;"']/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 const row = (values) => values.map(cell).join(';') + EOL;
+// Para otras tablas que también se abren en Excel («Mis LIVE»).
+export const csvRow = row;
 
 function folderName(ms, username) {
   const d = new Date(ms);

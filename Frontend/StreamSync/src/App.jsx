@@ -26,12 +26,14 @@ import SimulatorPanel from "./components/SimulatorPanel";
 import BotonesPanel from "./components/BotonesPanel";
 import MisAlertasPanel from "./components/MisAlertasPanel";
 import PrepararPanel from "./components/PrepararPanel";
+import MisLivesPanel from "./components/MisLivesPanel";
 import { StickerSoundsProvider } from "./context/StickerSoundsContext";
 import Avisos from "./components/Avisos";
 
 const PAGE_TITLES = {
   preparar: "Preparar directo",
   dashboard: "Dashboard",
+  misLives: "Mis LIVE",
   simulator: "Simulador",
   botones: "Botones para el celular / Stream Deck",
   misAlertas: "Mis alertas",
@@ -108,6 +110,13 @@ function App() {
               voz={{ enabled: ttsEnabled, toggleEnabled: toggleTTS, salud: vozSalud, probarVoz, selectedVoice }}
               onNavigate={setCurrentPage}
             />
+          </div>
+        );
+
+      case "misLives":
+        return (
+          <div className="main-content">
+            <MisLivesPanel />
           </div>
         );
 
