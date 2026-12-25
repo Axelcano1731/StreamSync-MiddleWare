@@ -98,7 +98,10 @@ function cacheAndGetPic(user) {
 // - Los errores se dicen en español: usuario no encontrado, sin internet,
 //   TikTok no responde.
 
-const DEFAULT_TIMING = { waitMs: 30_000, baseDelayMs: 2_000, maxDelayMs: 60_000 };
+// liveMaxDelayMs: a mitad de un LIVE la pausa entre reintentos no pasa de
+// 10 s (con 60 s, al volver internet tras un corte largo se perdía hasta casi
+// un minuto de regalos esperando el siguiente intento).
+const DEFAULT_TIMING = { waitMs: 30_000, baseDelayMs: 2_000, maxDelayMs: 60_000, liveMaxDelayMs: 10_000 };
 let timing = { ...DEFAULT_TIMING };
 
 // Solo para pruebas: pausas más cortas.
@@ -174,7 +177,8 @@ function later(fn, ms) {
 // 2 s, 4 s, 8 s, 16 s, 32 s, 60 s, 60 s... sin límite de intentos.
 function nextDelay() {
   conn.attempt++;
-  return Math.min(timing.baseDelayMs * 2 ** (conn.attempt - 1), timing.maxDelayMs);
+  const max = conn.inLive ? Math.min(timing.maxDelayMs, timing.liveMaxDelayMs) : timing.maxDelayMs;
+  return Math.min(timing.baseDelayMs * 2 ** (conn.attempt - 1), max);
 }
 
 function retireCurrent() {

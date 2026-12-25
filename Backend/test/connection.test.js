@@ -251,3 +251,39 @@ test('un error antes de empezar (usuario mal escrito) no cuenta como LIVE en cur
   assert.ok(await waitFor(() => lastStatus()?.status === 'error'));
   assert.equal(controller.isLiveInProgress(), false);
 });
+
+// Prueba final de la fase 1: con un corte largo (75 s) las pausas crecían
+// hasta 60 s y, al volver internet, StreamSync tardaba hasta ~47 s más en
+// reconectar: los regalos de ese rato se perdían. A mitad de un LIVE las
+// pausas ahora llegan como mucho a 10 s; si aún no estás en vivo, siguen
+// creciendo hasta 60 s (no hace falta insistir tanto).
+test('a mitad de un LIVE, tras un corte largo, reintenta seguido (pausa máxima corta)', async () => {
+  const LIVE_MAX = 12; // "10 s"
+  controller._setTimingForTests({ waitMs: WAIT, baseDelayMs: BASE, maxDelayMs: MAX, liveMaxDelayMs: LIVE_MAX });
+  try {
+    const live = useLive({ isLive: true });
+    controller.connectToTikTok('axelgp', io);
+    assert.ok(await waitFor(() => lastStatus()?.status === 'online'));
+
+    live.connectError = new Error('Websocket connection failed, Error: 503');
+    live.drop();
+    assert.ok(await waitFor(() => statuses().filter((s) => s.status === 'error').length >= 6, 5000));
+    const delays = statuses().filter((s) => s.status === 'error').map((s) => s.nextRetryMs);
+    assert.equal(Math.max(...delays), LIVE_MAX, `pausas en vivo: ${delays}`);
+
+    live.connectError = null;
+    assert.ok(await waitFor(() => lastStatus()?.status === 'online'));
+    controller.disconnectFromTikTok();
+    io.clear();
+
+    // Antes de empezar el LIVE (TikTok no responde): pausas de hasta 60 s.
+    live.fetchError = new Error('TikTok error 500');
+    controller.connectToTikTok('axelgp', io);
+    assert.ok(await waitFor(() => statuses().filter((s) => s.status === 'error').length >= 6, 5000));
+    const before = statuses().filter((s) => s.status === 'error').map((s) => s.nextRetryMs);
+    assert.equal(Math.max(...before), MAX, `pausas sin LIVE: ${before}`);
+    live.fetchError = null;
+  } finally {
+    controller._setTimingForTests({ waitMs: WAIT, baseDelayMs: BASE, maxDelayMs: MAX });
+  }
+});
