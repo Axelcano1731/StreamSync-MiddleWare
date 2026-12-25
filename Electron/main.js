@@ -275,6 +275,28 @@ ipcMain.handle('elegir-java', async () => {
   return result.canceled ? null : result.filePaths[0] || null;
 });
 
+// «Preparar directo»: elegir un programa para abrirlo con el botón «Abrir».
+// Si es un acceso directo (.lnk), también se lee a qué programa apunta (para
+// saber si ya está abierto).
+ipcMain.handle('elegir-programa', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Elige el programa que quieres abrir antes del directo',
+    properties: ['openFile'],
+    filters: [{ name: 'Programas y accesos directos', extensions: ['exe', 'lnk'] }],
+  });
+  const ruta = result.canceled ? null : result.filePaths[0] || null;
+  if (!ruta) return null;
+  let destino = null;
+  if (/\.lnk$/i.test(ruta)) {
+    try {
+      destino = shell.readShortcutLink(ruta).target || null;
+    } catch {
+      /* acceso directo sin destino legible */
+    }
+  }
+  return { ruta, destino };
+});
+
 // Botón «Abrir carpeta de mis LIVE»: abre en el Explorador la carpeta donde se
 // guarda cada LIVE (una subcarpeta por LIVE, con eventos.csv y minutos.csv).
 ipcMain.handle('abrir-carpeta-lives', async () => {

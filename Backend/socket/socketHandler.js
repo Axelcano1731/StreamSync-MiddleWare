@@ -27,7 +27,8 @@ import { initAlertMedia, emitAlertPreview } from '../services/alertMediaService.
 import { initEntrances, emitEntrancePreview } from '../services/entranceService.js';
 import { initGameActions } from '../services/gameActionsService.js';
 import { getNotices, onNotice } from '../config/storage.js';
-import { canCommand, NO_PERMISSION } from '../services/access.js';
+import { canCommand, isLocalFileOrigin, NO_PERMISSION } from '../services/access.js';
+import { getPreparar, openPrograms, updatePrograms, noteAlertPage } from '../services/preparar.js';
 import { getLivesDir } from '../services/liveRecorder.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
@@ -99,6 +100,8 @@ export default function socketHandler(io) {
     socket.emit('config', getConfig());
     // ¿Alertas en pausa? (botón del celular / Stream Deck)
     socket.emit('alertControl', getAlertControlState());
+    // Para «Preparar directo»: qué páginas están abiertas.
+    noteAlertPage(socket, 'overlay');
 
     socket.on('disconnect', () => {
       console.log('Overlay client disconnected:', socket.id);
@@ -115,6 +118,9 @@ export default function socketHandler(io) {
       key: socket.handshake.auth?.key,
     });
     let warned = false;
+    // Una página abierta desde un archivo (como tu página de alertas antes de
+    // «Mis alertas»): cuenta para «Preparar directo».
+    if (!canSend && isLocalFileOrigin(socket.handshake.headers.origin)) noteAlertPage(socket, 'archivo');
 
     // Todas las órdenes del panel pasan por aquí: si una falla (por ejemplo, no
     // se pudo guardar un ajuste), el servidor no se cae y el panel recibe el
@@ -273,6 +279,33 @@ export default function socketHandler(io) {
       const res =
         accion === 'saltar' ? runAction('saltar-alerta') : runAction('pausar-alertas', { estado: accion });
       if (callback) callback({ ok: res.status === 200, mensaje: res.text, pausadas: getAlertControlState().pausadas });
+    });
+
+    // La página de «Mis alertas» se presenta al conectarse (su script de
+    // StreamSync) y recibe los ajustes de ahora.
+    on('getMisAlertasConfig', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      noteAlertPage(socket, 'mis-alertas', typeof payload?.pagina === 'string' ? payload.pagina : null);
+      if (callback) callback(getMyAlertsConfig());
+    });
+
+    // «Preparar directo»: revisar todo y abrir los programas. Solo el panel.
+    on('verPreparar', async (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      const result = await getPreparar(socket.handshake.headers.host);
+      if (callback) callback(result);
+    });
+
+    on('abrirProgramas', async (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      const result = await openPrograms();
+      if (callback) callback(result);
+    });
+
+    on('updateProgramas', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = updatePrograms(payload || {});
+      if (callback) callback(result);
     });
 
     // «Mis alertas»: ver, importar la carpeta y cambiar frases/volumen/encendido.

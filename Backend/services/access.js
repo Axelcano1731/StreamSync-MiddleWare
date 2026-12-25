@@ -71,9 +71,15 @@ const LOCAL_FILE_ORIGINS = new Set(['null', 'http://absolute']);
 
 export function canListen(origin) {
   if (!origin) return true;
-  const value = String(origin).toLowerCase().replace(/\/$/, '');
-  if (LOCAL_FILE_ORIGINS.has(value) || value.startsWith('file://')) return true;
+  if (isLocalFileOrigin(origin)) return true;
   return parseOrigin(origin) !== null;
+}
+
+// Página abierta desde un archivo (Streamlabs/OBS: http://absolute; navegador: null o file://).
+export function isLocalFileOrigin(origin) {
+  if (!origin) return false;
+  const value = String(origin).toLowerCase().replace(/\/$/, '');
+  return LOCAL_FILE_ORIGINS.has(value) || value.startsWith('file://');
 }
 
 // Si se bloquea una página, se avisa en pantalla (una vez por página): si

@@ -129,6 +129,14 @@ function shouldBackup(name) {
   return last === undefined || Date.now() - last >= BACKUP_EVERY_MS;
 }
 
+// ¿Se está guardando bien? Último guardado bueno y último que falló (para
+// «Preparar directo»).
+// (n cuenta los guardados: dos en el mismo milisegundo no se confunden).
+const saveHealth = { n: 0, okN: 0, okAt: 0, error: null };
+export function getSaveHealth() {
+  return { okN: saveHealth.okN, okAt: saveHealth.okAt, error: saveHealth.error ? { ...saveHealth.error } : null };
+}
+
 // Escribe texto de forma segura (temporal + renombrar). Lanza un error en
 // español si no se puede.
 export function writeFileSafe(file, text) {
@@ -153,6 +161,8 @@ export function writeFileSafe(file, text) {
         pause(25 * attempt);
       }
     }
+    saveHealth.okN = ++saveHealth.n;
+    saveHealth.okAt = Date.now();
   } catch (err) {
     try {
       fs.rmSync(tmp, { force: true });
@@ -161,6 +171,7 @@ export function writeFileSafe(file, text) {
     }
     const error = new Error(explain(err, file));
     error.code = err.code;
+    saveHealth.error = { n: ++saveHealth.n, at: Date.now(), message: error.message };
     throw error;
   }
 }

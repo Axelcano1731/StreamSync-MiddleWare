@@ -6,7 +6,8 @@
 //   - frases, volumen y encendido desde el panel, al momento (sin recargar);
 //   - orden: los regalos grandes primero, el mismo regalo de la misma persona
 //     junto («x5») y ninguna alerta más de 30 segundos tarde;
-//   - «saltar» y «pausar» desde el celular o el Stream Deck.
+//   - «saltar» y «pausar» desde el celular o el Stream Deck;
+//   - avisar a StreamSync que la página está abierta («Preparar directo»).
 // Si tu página no tiene la forma esperada, no hace nada (o solo lo primero)
 // y la página funciona como siempre.
 (function () {
@@ -42,6 +43,17 @@
     apagadas = cfg.apagadas || {};
     regaloGrande = monedasValidas(cfg.regaloGrande, regaloGrande);
   });
+
+  // «Preparar directo»: StreamSync sabe que tu página está abierta (y cuál).
+  var pagina = '';
+  try {
+    pagina = decodeURIComponent(String((g.location && g.location.pathname) || '').split('/').pop());
+  } catch (e) {}
+  function presentarse() {
+    socket.emit('getMisAlertasConfig', { pagina: pagina });
+  }
+  socket.on('connect', presentarse);
+  if (socket.connected) presentarse();
 
   var entraDeLaPagina = entra;
   var conCola =

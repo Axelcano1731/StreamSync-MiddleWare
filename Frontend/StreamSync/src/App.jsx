@@ -25,10 +25,12 @@ import StickerSoundsPanel from "./components/StickerSoundsPanel";
 import SimulatorPanel from "./components/SimulatorPanel";
 import BotonesPanel from "./components/BotonesPanel";
 import MisAlertasPanel from "./components/MisAlertasPanel";
+import PrepararPanel from "./components/PrepararPanel";
 import { StickerSoundsProvider } from "./context/StickerSoundsContext";
 import Avisos from "./components/Avisos";
 
 const PAGE_TITLES = {
+  preparar: "Preparar directo",
   dashboard: "Dashboard",
   simulator: "Simulador",
   botones: "Botones para el celular / Stream Deck",
@@ -50,7 +52,8 @@ const PAGE_TITLES = {
 };
 
 function App() {
-  const [currentPage, setCurrentPage] = useState("dashboard");
+  // Lo primero que se ve: «Preparar directo».
+  const [currentPage, setCurrentPage] = useState("preparar");
 
   const {
     username,
@@ -72,6 +75,8 @@ function App() {
     setSelectedVoice,
     enabled: ttsEnabled,
     toggleEnabled: toggleTTS,
+    salud: vozSalud,
+    probarVoz,
   } = useSpeech();
 
   const isLiveConnected = status === "online" || status === "reconnecting";
@@ -95,6 +100,17 @@ function App() {
 
   const renderPage = () => {
     switch (currentPage) {
+      case "preparar":
+        return (
+          <div className="main-content">
+            <PrepararPanel
+              status={status}
+              voz={{ enabled: ttsEnabled, toggleEnabled: toggleTTS, salud: vozSalud, probarVoz, selectedVoice }}
+              onNavigate={setCurrentPage}
+            />
+          </div>
+        );
+
       case "dashboard":
         if (!isLiveConnected) return renderConnectGate();
         return (

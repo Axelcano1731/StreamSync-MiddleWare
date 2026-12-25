@@ -2,6 +2,7 @@ import React from "react";
 import { useStickerSounds } from "../context/stickerSoundsStore";
 
 const NAV_ITEMS = [
+  { key: "preparar", icon: "✅", label: "Preparar directo" },
   { key: "dashboard", icon: "📊", label: "Dashboard" },
   { key: "simulator", icon: "🧪", label: "Simulador" },
   { key: "botones", icon: "📱", label: "Botones (Stream Deck)" },

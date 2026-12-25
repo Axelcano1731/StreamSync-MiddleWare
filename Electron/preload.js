@@ -8,4 +8,6 @@ contextBridge.exposeInMainWorld('streamsync', {
   elegirJava: () => ipcRenderer.invoke('elegir-java'),
   // Abre en el Explorador la carpeta con los datos de cada LIVE.
   abrirCarpetaLives: () => ipcRenderer.invoke('abrir-carpeta-lives'),
+  // «Preparar directo»: elegir un programa (.exe o acceso directo). { ruta, destino } o null.
+  elegirPrograma: () => ipcRenderer.invoke('elegir-programa'),
 });
