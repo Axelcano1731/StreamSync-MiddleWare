@@ -5,6 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'http';
 import net from 'net';
+import path from 'path';
 import { useTempDataDir } from './helpers/setup.js';
 
 let server;
@@ -45,7 +46,9 @@ test('si otro programa usa el puerto, dice cuál y no se cambia a otro', async (
     await assert.rejects(start(port), (err) => {
       assert.equal(err.code, 'PUERTO_OCUPADO');
       assert.match(err.message, new RegExp(`puerto ${port}`));
-      if (process.platform === 'win32') assert.match(err.message, /node\.exe/i, 'nombra el programa');
+      // El que ocupa el puerto es este mismo proceso: node.exe, o electron.exe
+      // si las pruebas corren con el Node de Electron.
+      if (process.platform === 'win32') assert.ok(err.message.toLowerCase().includes(path.basename(process.execPath).toLowerCase()), 'nombra el programa');
       return true;
     });
     assert.equal(await answers(port + 1), false, 'no abrió el puerto siguiente');

@@ -7,7 +7,12 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Sin pruebas en verde no se publica el instalador.
+  pruebas:
+    uses: ./.github/workflows/pruebas.yml
+
   build-windows:
+    needs: pruebas
     runs-on: windows-latest
     permissions:
       contents: write

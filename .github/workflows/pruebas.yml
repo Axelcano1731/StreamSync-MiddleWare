@@ -1,0 +1,59 @@
+name: Pruebas
+
+# Corre en cada cambio subido y en cada pull request. El publicador del
+# instalador (desktop-release.yml) también la llama y no publica si falla.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call:
+
+jobs:
+  backend:
+    name: Backend (Node ${{ matrix.node }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20.16.0 es el Node que trae Electron 30.5.1: con ese corre el backend
+        # dentro de la app instalada. 24 es el de desarrollo.
+        node: ["20.16.0", "24"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+
+      - name: Instalar (versiones exactas del package-lock)
+        working-directory: Backend
+        run: npm ci
+
+      - name: Pruebas
+        working-directory: Backend
+        shell: bash
+        # --experimental-websocket: Node 20 no trae WebSocket sin esta opción
+        # (lo usan las pruebas para hablar con el servidor como lo hace el panel).
+        run: node --experimental-websocket --test --test-concurrency=1 --import ./test/helpers/quiet.js test/*.test.js
+
+  panel:
+    name: Panel (compila)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: Frontend/StreamSync/package-lock.json
+
+      - name: Instalar (versiones exactas del package-lock)
+        working-directory: Frontend/StreamSync
+        run: npm ci
+
+      - name: Compilar
+        working-directory: Frontend/StreamSync
+        run: npm run build
