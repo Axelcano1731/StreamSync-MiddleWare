@@ -21,7 +21,8 @@ let savedVersion = -1;
 let saveFailed = false;
 
 // Otras partes que también deben recordarse durante el LIVE (por ejemplo,
-// quién ya siguió). Cada una: { export(), import(data), reset() }.
+// quién ya siguió, o el registro del LIVE). Cada una puede tener:
+// export(), import(data), reset() y begin(info) / pause() / end().
 const parts = new Map();
 
 export function registerSessionPart(name, part) {
@@ -32,6 +33,16 @@ export function registerSessionPart(name, part) {
 export function _setTimingForTests(overrides) {
   timing = { ...DEFAULT_TIMING, ...(overrides || {}) };
   if (saveTimer) startAutosave();
+}
+
+function callParts(method, ...args) {
+  for (const [name, part] of parts) {
+    try {
+      part[method]?.(...args);
+    } catch (err) {
+      console.warn(`Error en "${name}" (${method}):`, err.message);
+    }
+  }
 }
 
 function sameLive(roomId, username) {
@@ -89,6 +100,7 @@ export function beginLive({ roomId, username }) {
   current.ended = false;
   // "Una vez por persona" en las alertas: solo se reinicia si es otro LIVE.
   startAlertSession(id);
+  callParts('begin', { roomId: id, username, resumed, startedAt: current.startedAt });
   saveLiveSession();
   startAutosave();
   return { resumed };
@@ -99,6 +111,7 @@ export function pauseLive() {
   if (!current) return;
   stopAutosave();
   stats.endSession();
+  callParts('pause');
   saveLiveSession();
 }
 
@@ -109,6 +122,7 @@ export function endLive() {
   current.ended = true;
   stopAutosave();
   stats.endSession();
+  callParts('end');
   saveLiveSession();
 }
 

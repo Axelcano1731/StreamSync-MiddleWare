@@ -39,6 +39,13 @@ let snapshotCounters = {
 // Sube con cada cambio: así el guardado automático sabe si hay algo nuevo.
 let version = 0;
 
+// Quién más quiere enterarse de cada evento contado (el registro del LIVE).
+const trackListeners = new Set();
+export function onTrack(fn) {
+  trackListeners.add(fn);
+  return () => trackListeners.delete(fn);
+}
+
 export function getVersion() {
   return version;
 }
@@ -222,6 +229,14 @@ export function trackEvent(eventType, data) {
         sessionData.totals.viewers = data.viewerCount;
       }
       break;
+  }
+
+  for (const fn of trackListeners) {
+    try {
+      fn(eventType, data);
+    } catch (err) {
+      console.warn('Error anotando el evento:', err.message);
+    }
   }
 }
 

@@ -28,6 +28,7 @@ import { initEntrances, emitEntrancePreview } from '../services/entranceService.
 import { initGameActions } from '../services/gameActionsService.js';
 import { getNotices, onNotice } from '../config/storage.js';
 import { canCommand, NO_PERMISSION } from '../services/access.js';
+import { getLivesDir } from '../services/liveRecorder.js';
 
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
 // consultas que no cambian nada.
@@ -349,6 +350,12 @@ export default function socketHandler(io) {
       const summary = getSessionSummary();
       if (typeof callback === 'function') callback(summary);
       else socket.emit('sessionSummary', summary);
+    });
+
+    // Dónde quedan guardados los LIVE (para el panel abierto en el navegador,
+    // que no puede abrir carpetas de Windows por su cuenta).
+    on('getLivesFolder', (callback) => {
+      if (typeof callback === 'function') callback({ path: getLivesDir() });
     });
 
     on('getSpotifyStatus', (callback) => {

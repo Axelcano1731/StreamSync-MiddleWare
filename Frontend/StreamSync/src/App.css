@@ -166,6 +166,24 @@
   gap: 12px;
 }
 
+/* Los botones de la barra miden lo que su texto (la regla general .btn los
+   estira a todo el ancho). */
+.topbar-right .btn {
+  width: auto;
+  white-space: nowrap;
+}
+
+.topbar-right .topbar-folder {
+  background: var(--bg-glass);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.topbar-right .topbar-folder:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-light);
+}
+
 .status-badge {
   display: flex;
   align-items: center;

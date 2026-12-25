@@ -1,4 +1,5 @@
-const { app, BrowserWindow, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
@@ -243,6 +244,20 @@ ipcMain.handle('elegir-java', async () => {
     filters: [{ name: 'Java (java.exe, javaw.exe)', extensions: ['exe'] }],
   });
   return result.canceled ? null : result.filePaths[0] || null;
+});
+
+// Botón «Abrir carpeta de mis LIVE»: abre en el Explorador la carpeta donde se
+// guarda cada LIVE (una subcarpeta por LIVE, con eventos.csv y minutos.csv).
+ipcMain.handle('abrir-carpeta-lives', async () => {
+  const dir = path.join(getDataDir(), 'lives');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const error = await shell.openPath(dir);
+    if (error) return { ok: false, error: `No se pudo abrir la carpeta de tus LIVE: ${error}` };
+    return { ok: true, path: dir };
+  } catch (err) {
+    return { ok: false, error: `No se pudo abrir la carpeta de tus LIVE: ${err.message}` };
+  }
 });
 
 if (isFirstInstance) app.whenReady().then(initializeApp);

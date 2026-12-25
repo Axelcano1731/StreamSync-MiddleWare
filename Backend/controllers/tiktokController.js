@@ -15,6 +15,7 @@ import { trackEvent } from "../services/statsTracker.js";
 import { getStickerSoundForGift } from "../services/stickerSoundService.js";
 import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
 import { isDuplicateMessage, isFirstFollow } from "../services/eventGuard.js";
+import { recordRaw } from "../services/liveRecorder.js";
 
 // Profile picture cache — persists across events so chat can use pics from gift/follow/member
 const profilePicCache = new Map();
@@ -697,6 +698,16 @@ function attachEventHandlers(connection, io, isStale) {
     io.emit("memberJoin", eventData);
     trackEvent('memberJoin', eventData);
     processEvent('memberJoin', eventData);
+  });
+
+  // ====== SUPER FAN ======
+  // En tiktok-live-connector 2.1.0 no existe el evento de suscripción; este
+  // mensaje podría ser lo más parecido. Por ahora solo se guarda en el
+  // registro del LIVE (sin alertas) para revisarlo con un LIVE real.
+  connection.on(WebcastEvent.SUPER_FAN, (data) => {
+    if (isStale() || isDuplicateMessage('superFan', data)) return;
+    console.log('⭐ [SUPERFAN] mensaje recibido (guardado en el registro del LIVE)');
+    recordRaw('superfan', data);
   });
 
   // ====== ROOM USER (viewer count) ======

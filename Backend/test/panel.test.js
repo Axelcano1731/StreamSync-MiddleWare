@@ -4,6 +4,7 @@
 //   referencia (nunca sonaban), sin tocar los sonidos elegidos por la persona.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { useTempDataDir, sleep } from './helpers/setup.js';
 import { connectSocket } from './helpers/miniSocket.js';
 
@@ -11,9 +12,10 @@ const KEY = 'clave-panel-prueba-0123456789';
 let server;
 let base;
 let config;
+let dataDir;
 
 before(async () => {
-  useTempDataDir({
+  dataDir = useTempDataDir({
     'alertConfig.json': {
       alerts: {
         gift: { enabled: true, sound: 'default_gift.mp3' },
@@ -72,5 +74,15 @@ test('consultar (get...) no muestra «Guardado»', async () => {
     assert.equal(panel.got('aviso').length, 0);
   } finally {
     panel.close();
+  }
+});
+
+test('el panel puede preguntar dónde se guardan los LIVE (botón «Abrir carpeta de mis LIVE»)', async () => {
+  const visor = await connectSocket(base, {});
+  try {
+    const res = await visor.emitWithAck('getLivesFolder');
+    assert.equal(path.resolve(res.path), path.resolve(dataDir, 'lives'));
+  } finally {
+    visor.close();
   }
 });
