@@ -31,9 +31,9 @@ await online();
 
 if (phase === 'antes') {
   config.updateConfig('goals', { diamonds: { enabled: true, target: 5000 } });
-  live.gift('fan1', GALAXY);
-  live.gift('fan2', GALAXY);
-  live.gift('fan3', ROSE, { repeatCount: 10 });
+  live.gift('fan1', GALAXY, { msgId: '7400000000000000901' });
+  live.gift('fan2', GALAXY, { msgId: '7400000000000000902' });
+  live.gift('fan3', ROSE, { repeatCount: 10, msgId: '7400000000000000903' });
   await sleep(20);
   await sleep(150); // da tiempo al guardado automático (cada 50 ms en la prueba)
   // Cierre de golpe, sin apagar nada (como si se cerrara la app o se colgara).
@@ -41,6 +41,9 @@ if (phase === 'antes') {
   process.exit(0);
 }
 
+await sleep(20);
+// Al reconectar, TikTok vuelve a mandar los últimos mensajes: no deben sumar.
+live.gift('fan1', GALAXY, { msgId: '7400000000000000901' });
 await sleep(20);
 process.stdout.write(
   JSON.stringify({

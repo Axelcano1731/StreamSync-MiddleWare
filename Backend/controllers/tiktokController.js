@@ -14,6 +14,7 @@ import { processEvent } from "../services/eventEngine.js";
 import { trackEvent } from "../services/statsTracker.js";
 import { getStickerSoundForGift } from "../services/stickerSoundService.js";
 import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
+import { isDuplicateMessage, isFirstFollow } from "../services/eventGuard.js";
 
 // Profile picture cache — persists across events so chat can use pics from gift/follow/member
 const profilePicCache = new Map();
@@ -357,7 +358,7 @@ function attachEventHandlers(connection, io, isStale) {
 
   // ====== CHAT ======
   connection.on(WebcastEvent.CHAT, (data) => {
-    if (isStale()) return;
+    if (isStale() || isDuplicateMessage('chat', data)) return;
     const user = data.user?.uniqueId ?? "Usuario desconocido";
     const comment = (data.comment ?? "").replace(/\s+/g, " ").trim();
     const profilePic = cacheAndGetPic(data.user);
@@ -456,7 +457,7 @@ function attachEventHandlers(connection, io, isStale) {
 
   // ====== LIKE ======
   connection.on(WebcastEvent.LIKE, (data) => {
-    if (isStale()) return;
+    if (isStale() || isDuplicateMessage('like', data)) return;
     const user = data.user?.uniqueId ?? "Usuario desconocido";
     const eventData = {
       uniqueId: user,
@@ -472,20 +473,27 @@ function attachEventHandlers(connection, io, isStale) {
 
   // ====== FOLLOW ======
   connection.on(WebcastEvent.FOLLOW, (data) => {
-    if (isStale()) return;
+    if (isStale() || isDuplicateMessage('follow', data)) return;
     const user = data.user?.uniqueId ?? "Usuario desconocido";
     const profilePic = cacheAndGetPic(data.user);
-    const eventData = { uniqueId: user, profilePic };
+    // Cada persona cuenta una vez por LIVE (aunque deje de seguir y vuelva).
+    // firstFollow es un campo nuevo para la página de alertas.
+    const firstFollow = isFirstFollow(user);
+    const eventData = { uniqueId: user, profilePic, firstFollow };
 
-    console.log(`➕ [FOLLOW] ${user} ahora sigue al streamer`);
     io.emit("follow", eventData);
+    if (!firstFollow) {
+      console.log(`➕ [FOLLOW] ${user} volvió a seguir (ya contaba en este LIVE)`);
+      return;
+    }
+    console.log(`➕ [FOLLOW] ${user} ahora sigue al streamer`);
     trackEvent('follow', eventData);
     processEvent('follow', eventData);
   });
 
   // ====== SHARE ======
   connection.on(WebcastEvent.SHARE, (data) => {
-    if (isStale()) return;
+    if (isStale() || isDuplicateMessage('share', data)) return;
     const user = data.user?.uniqueId ?? "Usuario desconocido";
     const eventData = { uniqueId: user };
 
@@ -498,7 +506,7 @@ function attachEventHandlers(connection, io, isStale) {
   // ====== SUBSCRIBE (suscriptores) ======
   if (WebcastEvent.SUBSCRIBE) {
     connection.on(WebcastEvent.SUBSCRIBE, (data) => {
-      if (isStale()) return;
+      if (isStale() || isDuplicateMessage('subscribe', data)) return;
       const user = data.user?.uniqueId ?? "Usuario desconocido";
       const profilePic = cacheAndGetPic(data.user);
       const eventData = { uniqueId: user, profilePic };
@@ -513,7 +521,8 @@ function attachEventHandlers(connection, io, isStale) {
   // ====== GIFT ======
   connection.on(WebcastEvent.GIFT, async (data) => {
     try {
-      if (isStale()) return;
+      // Mismo regalo que ya llegó (mismo msgId): no se cuenta dos veces.
+      if (isStale() || isDuplicateMessage('gift', data)) return;
       // Combo de regalos "streakable": TikTok manda un evento por cada
       // repeticion mientras dura el combo. Ignoramos los frames intermedios y
       // procesamos solo el final (repeatEnd truthy), cuyo repeatCount ya trae el
@@ -601,7 +610,7 @@ function attachEventHandlers(connection, io, isStale) {
   // ====== EMOTE (stickers de chat / suscripción) ======
   connection.on(WebcastEvent.EMOTE, (data) => {
     try {
-      if (isStale()) return;
+      if (isStale() || isDuplicateMessage('emote', data)) return;
       const userId = data.user?.uniqueId ?? "Usuario desconocido";
       const profilePic = cacheAndGetPic(data.user);
 
@@ -658,7 +667,7 @@ function attachEventHandlers(connection, io, isStale) {
 
   // ====== MEMBER JOIN (new) ======
   connection.on(WebcastEvent.MEMBER, (data) => {
-    if (isStale()) return;
+    if (isStale() || isDuplicateMessage('member', data)) return;
     const user = data.user?.uniqueId ?? "Usuario desconocido";
     const profilePic = cacheAndGetPic(data.user);
 

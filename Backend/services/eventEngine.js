@@ -412,7 +412,10 @@ export function processEvent(eventType, data) {
     processChatCommand(data).catch(() => {});
   }
 
-  if (config.tts.filterSpam && isSpamming(userId)) {
+  // Filtro de spam: SOLO comentarios (y su voz). Antes contaba cualquier
+  // evento, así que alguien que mandaba muchos likes y luego un Galaxy se
+  // quedaba sin alerta y el regalo no sumaba.
+  if (eventType === 'chat' && config.tts.filterSpam && isSpamming(userId)) {
     console.log(`Spam filtered: ${userId}`);
     return;
   }
