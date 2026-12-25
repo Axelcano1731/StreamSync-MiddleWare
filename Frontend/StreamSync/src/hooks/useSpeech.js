@@ -6,18 +6,34 @@
 // Microsoft Edge y lo reproduce con un elemento <audio>.
 import { useState, useEffect, useCallback, useRef } from "react";
 import socket from "../services/socketService";
+import { avisar } from "../services/avisos";
+import { vozInicial, elegirVoz, cargarVoces } from "../services/voces";
 
 const params = new URLSearchParams(window.location.search);
 const backendPort = params.get("backendPort") || "3000";
 const BACKEND_URL = `http://localhost:${backendPort}`;
 
 const STORAGE_KEY = "streamsync.ttsVoice";
+
+function vozGuardada() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
 const MAX_QUEUE = 20;
 
 export const useSpeech = () => {
   const [voices, setVoices] = useState([]);
-  const [selectedVoice, setSelectedVoiceState] = useState(null);
+  // Se puede hablar desde el primer momento (con la voz guardada o Dalia),
+  // aunque la lista de voces todavía no haya llegado.
+  const [selectedVoice, setSelectedVoiceState] = useState(() => vozInicial(vozGuardada()));
   const [enabled, setEnabled] = useState(true);
+  // ¿Está funcionando? Para «Preparar directo» y para avisar en pantalla.
+  //   estado: "sin-probar" | "ok" | "mal"
+  const [salud, setSalud] = useState({ estado: "sin-probar", mensaje: null, listaCargada: false });
+  const fallandoRef = useRef(false);
 
   const queueRef = useRef([]);
   const isSpeakingRef = useRef(false);
@@ -26,7 +42,7 @@ export const useSpeech = () => {
   // llega después, ya no suena.
   const genRef = useRef(0);
   // Refs espejo para leer el estado actual dentro de la cola sin recrear callbacks.
-  const selectedVoiceRef = useRef(null);
+  const selectedVoiceRef = useRef(selectedVoice);
   const enabledRef = useRef(true);
 
   useEffect(() => {
@@ -47,34 +63,34 @@ export const useSpeech = () => {
     }
   }, []);
 
-  // Cargar las voces neuronales del backend al montar.
+  // Cargar la lista de voces. Si no llega (sin internet al abrir la app), se
+  // avisa una vez y se vuelve a pedir sola; mientras, la voz habla igual.
   useEffect(() => {
-    let cancelled = false;
-    fetch(`${BACKEND_URL}/api/tts/voices`)
-      .then((r) => r.json())
-      .then((list) => {
-        if (cancelled || !Array.isArray(list)) return;
+    return cargarVoces({
+      pedir: () =>
+        fetch(`${BACKEND_URL}/api/tts/voices`).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        }),
+      alCargar: (list) => {
         setVoices(list);
-
-        let savedName = null;
-        try {
-          savedName = localStorage.getItem(STORAGE_KEY);
-        } catch {
-          /* ignore */
+        setSelectedVoiceState((actual) => {
+          const enLista = actual && list.find((v) => v.shortName === actual.shortName);
+          return enLista || elegirVoz(list, vozGuardada()) || actual;
+        });
+        setSalud((s) => ({ ...s, listaCargada: true }));
+      },
+      alFallar: (err, intento) => {
+        console.error("[tts] No se pudieron cargar las voces:", err);
+        if (intento === 1) {
+          avisar(
+            "No llegó la lista de voces (¿sin internet?). La voz lee igual con la voz elegida y la lista se vuelve a pedir sola.",
+            "warn",
+            "voces-lista"
+          );
         }
-        const saved = savedName && list.find((v) => v.shortName === savedName);
-        const fallback =
-          list.find((v) => v.shortName === "es-MX-DaliaNeural") ||
-          list.find((v) => v.locale?.startsWith("es")) ||
-          list[0];
-        setSelectedVoiceState(saved || fallback || null);
-      })
-      .catch((err) =>
-        console.error("[tts] No se pudieron cargar las voces neuronales:", err)
-      );
-    return () => {
-      cancelled = true;
-    };
+      },
+    });
   }, []);
 
   const stopCurrent = useCallback(() => {
@@ -112,7 +128,11 @@ export const useSpeech = () => {
           pitch: next.pitch ?? 1,
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status}`);
+        err.voz = "generar";
+        throw err;
+      }
 
       const blob = await res.blob();
       if (gen !== genRef.current) return; // se calló mientras llegaba el audio
@@ -129,10 +149,28 @@ export const useSpeech = () => {
       };
       audio.onended = done;
       audio.onerror = done;
-      await audio.play();
+      try {
+        await audio.play();
+      } catch (err) {
+        err.voz = "sonar";
+        throw err;
+      }
+      if (fallandoRef.current) avisar("La voz volvió a funcionar.", "ok", "voz-error");
+      fallandoRef.current = false;
+      setSalud((s) => (s.estado === "ok" ? s : { ...s, estado: "ok", mensaje: null }));
     } catch (err) {
       if (gen !== genRef.current) return;
       console.error("[tts] Error reproduciendo:", err);
+      // En pantalla, no solo en la consola (un solo aviso, se reemplaza).
+      const mensaje =
+        err.voz === "generar"
+          ? "La voz no pudo leer un mensaje: el servicio de voz no respondió (revisa tu internet). Sigue intentando con los mensajes nuevos."
+          : err.voz === "sonar"
+            ? "La voz no pudo sonar: revisa la salida de audio de Windows."
+            : "La voz no pudo leer un mensaje: StreamSync no respondió. Sigue intentando con los mensajes nuevos.";
+      fallandoRef.current = true;
+      avisar(mensaje, "error", "voz-error");
+      setSalud((s) => ({ ...s, estado: "mal", mensaje }));
       isSpeakingRef.current = false;
       playNext(); // no quedarse atascado por un fallo puntual
     }
@@ -204,12 +242,19 @@ export const useSpeech = () => {
     });
   }, [stopCurrent]);
 
+  // Botón «Probar voz» de «Preparar directo».
+  const probarVoz = useCallback(() => {
+    enqueue({ text: "Prueba de voz de StreamSync.", priority: 1, rate: 1, pitch: 1, volume: 0.8 });
+  }, [enqueue]);
+
   return {
     voices,
     selectedVoice,
     setSelectedVoice,
     enabled,
     toggleEnabled,
+    salud,
+    probarVoz,
     speak,
     skip,
     clearQueue,
