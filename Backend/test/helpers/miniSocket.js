@@ -3,8 +3,9 @@
 // Cliente mínimo de Socket.IO (protocolo v4 sobre WebSocket) para las
 // pruebas, con el WebSocket que ya trae Node: así no hace falta agregar
 // socket.io-client al servidor. Permite fijar el "Origin" (de qué página
-// viene la conexión) y la clave.
-export function connectSocket(baseUrl, { origin, auth, namespace = '/', timeoutMs = 3000 } = {}) {
+// viene la conexión) y la clave. Con keep: false no guarda lo recibido
+// (para pruebas largas: solo avisa a los oyentes de .on()).
+export function connectSocket(baseUrl, { origin, auth, namespace = '/', timeoutMs = 3000, keep = true } = {}) {
   const url = baseUrl.replace(/^http/, 'ws') + '/socket.io/?EIO=4&transport=websocket';
   const headers = origin ? { Origin: origin } : {};
   const ws = new WebSocket(url, { headers });
@@ -75,7 +76,7 @@ export function connectSocket(baseUrl, { origin, auth, namespace = '/', timeoutM
       if (text.startsWith('44')) return fail(`conexión rechazada: ${rest}`);
       if (text.startsWith('42')) {
         const [event, ...args] = JSON.parse(rest.replace(/^\d+/, ''));
-        received.push({ event, args });
+        if (keep) received.push({ event, args });
         for (const fn of listeners.get(event) || []) fn(...args);
         return;
       }
