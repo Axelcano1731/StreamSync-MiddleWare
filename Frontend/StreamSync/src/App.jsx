@@ -18,6 +18,7 @@ import MinecraftPanel from "./components/MinecraftPanel";
 import GamesPanel from "./components/GamesPanel";
 import GiftMenuPanel from "./components/GiftMenuPanel";
 import { VoiceSettings } from "./components/VoiceSettings";
+import ActualizacionesPanel from "./components/ActualizacionesPanel";
 import WordlePanel from "./components/WordlePanel";
 import ChatPanel from "./components/ChatPanel";
 import KickPanel from "./components/KickPanel";
@@ -246,6 +247,7 @@ function App() {
                   onToggleMute={toggleTTS}
                 />
               </div>
+              <ActualizacionesPanel />
             </div>
           </div>
         );

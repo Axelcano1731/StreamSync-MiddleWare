@@ -3,13 +3,15 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
-const { createUpdateOffer } = require('./updateOffer');
+const { createUpdateOffer, explicarErrorActualizacion } = require('./updateOffer');
 
 let mainWindow = null;
 let backendController = null;
 let backendModule = null;
 let updateInterval = null;
 let stopUpdateOffer = () => {};
+// Al cerrar: ¿se instala ya la actualización descargada? (no en pleno LIVE)
+let decideInstallOnQuit = () => {};
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 
@@ -108,6 +110,15 @@ async function createWindow() {
   }
 }
 
+// En qué van las actualizaciones. Se ve en Ajustes → «Actualizaciones» (antes
+// los errores solo salían en la consola).
+const estadoActualizacion = { version: app.getVersion(), estado: isDev ? 'solo-instalada' : 'inactivo' };
+function avisarActualizacion(cambios) {
+  Object.assign(estadoActualizacion, cambios, { hora: Date.now() });
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('actualizacion', { ...estadoActualizacion });
+}
+ipcMain.handle('estado-actualizacion', () => ({ ...estadoActualizacion }));
+
 async function setupAutoUpdater() {
   if (isDev) {
     return;
@@ -121,11 +132,13 @@ async function setupAutoUpdater() {
     autoUpdater = updaterModule.autoUpdater ?? updaterModule.default?.autoUpdater;
   } catch (error) {
     console.error('❌ No se pudo cargar electron-updater:', error);
+    avisarActualizacion({ estado: 'error', detalle: 'falta una parte de StreamSync. Vuelve a instalarla.' });
     return;
   }
 
   if (!autoUpdater) {
     console.error('❌ electron-updater no exportó autoUpdater; se continúa sin buscar actualizaciones.');
+    avisarActualizacion({ estado: 'error', detalle: 'falta una parte de StreamSync. Vuelve a instalarla.' });
     return;
   }
 
@@ -134,27 +147,34 @@ async function setupAutoUpdater() {
 
   autoUpdater.on('checking-for-update', () => {
     console.log('🔎 Buscando actualizaciones...');
+    // Si ya hay una descargada, se sigue diciendo que está lista.
+    if (estadoActualizacion.estado !== 'lista') avisarActualizacion({ estado: 'buscando' });
   });
 
   autoUpdater.on('update-available', (info) => {
     console.log(`⚡ Update disponible: ${info.version}`);
+    if (estadoActualizacion.estado !== 'lista') avisarActualizacion({ estado: 'descargando', nueva: info.version, porcentaje: 0 });
   });
 
   autoUpdater.on('update-not-available', () => {
     console.log('✅ Ya estás en la versión más reciente');
+    avisarActualizacion({ estado: 'al-dia' });
   });
 
   autoUpdater.on('error', (error) => {
     console.error('❌ Error en autoUpdater:', error);
+    if (estadoActualizacion.estado !== 'lista') avisarActualizacion({ estado: 'error', detalle: explicarErrorActualizacion(error) });
   });
 
   autoUpdater.on('download-progress', (progress) => {
     console.log(`⬇️ Descargando update: ${Math.round(progress.percent)}%`);
+    avisarActualizacion({ estado: 'descargando', porcentaje: Math.round(progress.percent) });
   });
 
   // Nunca se ofrece reiniciar durante un LIVE (antes salía la ventana con
   // «Reiniciar ahora» marcado aunque estuvieras en vivo). Si estás en vivo se
-  // vuelve a mirar cada minuto; si no, se instala sola al cerrar StreamSync.
+  // vuelve a mirar cada minuto; si no, se instala sola al cerrar StreamSync
+  // (y tampoco al cerrarla en pleno LIVE: ver decideInstallOnQuit).
   const updateOffer = createUpdateOffer({
     isLive: () => Boolean(backendModule?.isLiveInProgress?.()),
     ask: async (info) => {
@@ -165,29 +185,38 @@ async function setupAutoUpdater() {
         cancelId: 0,
         title: 'Actualización lista',
         message: `La versión ${info.version} ya se descargó.`,
-        detail: 'Puedes reiniciar StreamSync ahora para instalarla, o se instalará sola cuando la cierres.',
+        detail: 'Puedes reiniciar StreamSync ahora para instalarla, o se instalará sola cuando la cierres sin estar en vivo.',
       };
       const { response } = mainWindow && !mainWindow.isDestroyed()
         ? await dialog.showMessageBox(mainWindow, options)
         : await dialog.showMessageBox(options);
       return response === 1;
     },
-    install: () => autoUpdater.quitAndInstall(),
+    // Sin ventanas del instalador y StreamSync se vuelve a abrir sola
+    // (antes se abría el instalador y había que abrir StreamSync a mano).
+    install: () => autoUpdater.quitAndInstall(true, true),
     onBlocked: () => {
       const options = {
         type: 'info',
         buttons: ['Entendido'],
         title: 'Estás en vivo',
         message: 'No se reinicia durante el LIVE.',
-        detail: 'La actualización se instalará cuando cierres StreamSync.',
+        detail: 'La actualización se instalará cuando cierres StreamSync después del LIVE.',
       };
       if (mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, options);
       else dialog.showMessageBox(options);
     },
   });
   stopUpdateOffer = () => updateOffer.stop();
+  // Se llama al empezar a cerrar, ANTES de apagar el servidor: si estás en
+  // vivo, la actualización no se instala al cerrar (se instalará la próxima
+  // vez que cierres StreamSync sin LIVE).
+  decideInstallOnQuit = () => {
+    autoUpdater.autoInstallOnAppQuit = updateOffer.installOnQuit();
+  };
 
   autoUpdater.on('update-downloaded', (info) => {
+    avisarActualizacion({ estado: 'lista', nueva: info.version, porcentaje: 100 });
     updateOffer.downloaded(info).catch((error) => {
       console.error('❌ Error al ofrecer la actualización:', error);
     });
@@ -354,6 +383,7 @@ ipcMain.handle('abrir-carpeta-lives', async () => {
 if (isFirstInstance) app.whenReady().then(initializeApp);
 
 app.on('window-all-closed', async () => {
+  decideInstallOnQuit(); // antes de apagar el servidor
   clearInterval(updateInterval);
   stopUpdateOffer();
 
@@ -364,6 +394,7 @@ app.on('window-all-closed', async () => {
 });
 
 app.on('before-quit', async () => {
+  decideInstallOnQuit(); // antes de apagar el servidor
   clearInterval(updateInterval);
   stopUpdateOffer();
   await stopBackend();

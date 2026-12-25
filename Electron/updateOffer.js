@@ -9,6 +9,10 @@
 //   install()     -> reinicia e instala.
 //   onBlocked()   -> eligió reiniciar pero empezó un LIVE mientras leía:
 //                    no se reinicia (se avisa que se instalará al cerrar).
+//
+// Y al CERRAR StreamSync: installOnQuit() dice si ya se puede instalar. No
+// si hay un LIVE en curso (por ejemplo, si la cierras y la abres a mitad del
+// directo): entonces se instala la próxima vez que la cierres sin LIVE.
 
 function createUpdateOffer({
   isLive,
@@ -23,6 +27,7 @@ function createUpdateOffer({
   let offeredVersion = null; // ya se preguntó por esta versión: no insistir
   let timer = null;
   let asking = false;
+  let quitDecision = null; // se decide una sola vez, al empezar a cerrar
 
   const liveNow = () => {
     try {
@@ -71,7 +76,28 @@ function createUpdateOffer({
       return check();
     },
     stop,
+    // Llamar al empezar a cerrar StreamSync, ANTES de apagar el servidor
+    // (apagado ya no sabe si estabas en vivo). Las siguientes llamadas
+    // devuelven lo mismo.
+    installOnQuit() {
+      if (quitDecision === null) quitDecision = !liveNow();
+      return quitDecision;
+    },
   };
 }
 
-module.exports = { createUpdateOffer };
+// Por qué no se pudo buscar o bajar una actualización, en español (se ve en
+// Ajustes → «Actualizaciones»; antes solo salía en la consola).
+function explicarErrorActualizacion(err) {
+  const texto = [err?.code, err?.message, String(err ?? '')].filter(Boolean).join(' ');
+  if (/No published versions/i.test(texto)) return 'todavía no hay versiones publicadas en GitHub.';
+  if (/ENOSPC/i.test(texto)) return 'no hay espacio en el disco para bajarla.';
+  if (/checksum|sha512|signature/i.test(texto)) return 'la descarga llegó dañada. Se vuelve a intentar en 30 minutos.';
+  if (/\b(403|429)\b|rate limit/i.test(texto)) return 'GitHub limitó las consultas por un rato. Se vuelve a intentar en 30 minutos.';
+  if (/ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|net::ERR_/i.test(texto)) {
+    return 'sin internet o GitHub no responde. Se vuelve a intentar en 30 minutos.';
+  }
+  return 'GitHub no respondió. Se vuelve a intentar en 30 minutos.';
+}
+
+module.exports = { createUpdateOffer, explicarErrorActualizacion };

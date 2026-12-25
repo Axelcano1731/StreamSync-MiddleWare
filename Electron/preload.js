@@ -14,4 +14,12 @@ contextBridge.exposeInMainWorld('streamsync', {
   elegirCarpeta: (titulo) => ipcRenderer.invoke('elegir-carpeta', titulo),
   // «Recortes»: abrir la carpeta donde quedó un recorte.
   abrirCarpetaRecortes: (carpeta) => ipcRenderer.invoke('abrir-carpeta-recortes', carpeta),
+  // Ajustes → «Actualizaciones»: en qué van (buscando, descargando, lista, error).
+  estadoActualizacion: () => ipcRenderer.invoke('estado-actualizacion'),
+  // Avisa cada cambio. Devuelve una función para dejar de escuchar.
+  alCambiarActualizacion: (alCambiar) => {
+    const escucha = (_evento, estado) => alCambiar(estado);
+    ipcRenderer.on('actualizacion', escucha);
+    return () => ipcRenderer.removeListener('actualizacion', escucha);
+  },
 });

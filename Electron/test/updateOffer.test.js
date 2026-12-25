@@ -82,6 +82,46 @@ test('si eliges «Después», no vuelve a preguntar por la misma versión', asyn
   assert.equal(state.asked, 2);
 });
 
+// Tarea 4.5: tampoco se instala al CERRAR StreamSync en pleno LIVE (por
+// ejemplo, si la cierras y la vuelves a abrir a mitad del directo).
+test('al cerrar StreamSync en vivo no se instala; al cerrarla sin LIVE, sí', () => {
+  const enVivo = setup({ live: true });
+  assert.equal(enVivo.offer.installOnQuit(), false);
+  const sinLive = setup({ live: false });
+  assert.equal(sinLive.offer.installOnQuit(), true);
+});
+
+test('se decide al empezar a cerrar: aunque después el servidor ya no diga «en vivo», no se instala', () => {
+  const { state, offer } = setup({ live: true });
+  assert.equal(offer.installOnQuit(), false); // se cierra la ventana en pleno LIVE
+  state.live = false; // el servidor se apagó y ya no sabe que estabas en vivo
+  assert.equal(offer.installOnQuit(), false, 'sigue sin instalar');
+});
+
+test('al cerrar, si no se puede saber si estás en vivo, no se instala', () => {
+  const offer = createUpdateOffer({
+    isLive: () => {
+      throw new Error('el backend no responde');
+    },
+    ask: async () => true,
+    install: () => {},
+  });
+  assert.equal(offer.installOnQuit(), false);
+});
+
+// Tarea 4.5: si no se pudo buscar, se dice en pantalla y en español.
+test('los errores de la búsqueda se explican en español', () => {
+  const { explicarErrorActualizacion: explicar } = require('../updateOffer.js');
+  assert.match(explicar(new Error('No published versions on GitHub')), /todavía no hay versiones publicadas/);
+  assert.match(explicar(Object.assign(new Error('getaddrinfo ENOTFOUND api.github.com'), { code: 'ENOTFOUND' })), /sin internet/i);
+  assert.match(explicar(new Error('net::ERR_INTERNET_DISCONNECTED')), /sin internet/i);
+  assert.match(explicar(new Error('HttpError: 403 Forbidden rate limit exceeded')), /limitó/);
+  assert.match(explicar(new Error('sha512 checksum mismatch')), /dañada/);
+  assert.match(explicar(Object.assign(new Error('no space left'), { code: 'ENOSPC' })), /espacio/);
+  assert.match(explicar(new Error('algo raro')), /GitHub no respondió/);
+  assert.match(explicar(null), /GitHub no respondió/);
+});
+
 test('si no se puede saber si estás en vivo, no reinicia', async () => {
   const state = { asked: 0, installed: 0 };
   const offer = createUpdateOffer({
