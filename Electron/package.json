@@ -1,6 +1,6 @@
 {
   "name": "streamsync-electron",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Aplicación de escritorio StreamSync usando Electron",
   "author": "Axel Cano",
   "main": "main.js",
