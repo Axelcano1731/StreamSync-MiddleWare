@@ -306,6 +306,21 @@ ipcMain.handle('elegir-carpeta', async (_event, titulo) => {
   return result.canceled ? null : result.filePaths[0] || null;
 });
 
+// «Recortes»: abrir la carpeta de un recorte listo. Solo carpetas que estén
+// dentro de «Recortes StreamSync» (no cualquier ruta que pida la página).
+ipcMain.handle('abrir-carpeta-recortes', async (_event, carpeta) => {
+  try {
+    const dir = typeof carpeta === 'string' ? path.resolve(carpeta) : '';
+    if (!dir.split(path.sep).includes('Recortes StreamSync') || !fs.statSync(dir).isDirectory()) {
+      return { ok: false, error: 'Esa no es una carpeta de recortes.' };
+    }
+    const error = await shell.openPath(dir);
+    return error ? { ok: false, error: `No se pudo abrir la carpeta: ${error}` } : { ok: true };
+  } catch (err) {
+    return { ok: false, error: `No se pudo abrir la carpeta: ${err.message}` };
+  }
+});
+
 // Botón «Abrir carpeta de mis LIVE»: abre en el Explorador la carpeta donde se
 // guarda cada LIVE (una subcarpeta por LIVE, con eventos.csv y minutos.csv).
 ipcMain.handle('abrir-carpeta-lives', async () => {

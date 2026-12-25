@@ -33,6 +33,7 @@ import { getLivesDir } from '../services/liveRecorder.js';
 import { listLives, getLive, updateLiveNote, exportLivesCsv } from '../services/misLives.js';
 import { getMomentos, exportMomentosCsv } from '../services/mejoresMomentos.js';
 import { setRecordingsFolder } from '../services/grabaciones.js';
+import { recortar, recortarTodos, listRecortes, cancelarRecorte, getAjustesRecorte, updateAjustesRecorte, fotograma } from '../services/recortes.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
 import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState, runAction } from '../services/remoteButtons.js';
@@ -511,6 +512,36 @@ export default function socketHandler(io) {
     on('updateCarpetaGrabaciones', (arg1, arg2) => {
       const { payload, callback } = resolveCallback(arg1, arg2);
       const result = setRecordingsFolder(typeof payload === 'string' ? payload : payload?.carpeta);
+      if (callback) callback(result);
+    });
+
+    // «Recortes»: cortar momentos de la grabación (solo en tu PC).
+    on('recortar', async (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = payload?.todos ? await recortarTodos(payload?.id) : await recortar(payload?.id, payload?.clave);
+      if (callback) callback(result);
+    });
+
+    on('verRecortes', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      if (callback) callback({ ok: true, recortes: listRecortes(), ajustes: getAjustesRecorte() });
+    });
+
+    on('cancelarRecorte', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = cancelarRecorte(typeof payload === 'object' ? payload?.id : payload);
+      if (callback) callback(result);
+    });
+
+    on('updateAjustesRecorte', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = updateAjustesRecorte(payload || {});
+      if (callback) callback(result);
+    });
+
+    on('verFotograma', async (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      const result = await fotograma();
       if (callback) callback(result);
     });
 

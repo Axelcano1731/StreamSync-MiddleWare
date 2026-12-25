@@ -8,6 +8,8 @@ import socket from "../services/socketService";
 import { avisar } from "../services/avisos";
 import GraficaMinutos from "./GraficaMinutos";
 import MejoresMomentos from "./MejoresMomentos";
+import RecortesPanel from "./RecortesPanel";
+import { useRecortes } from "../hooks/useRecortes";
 import { METRICAS, SERIES, comparar, duracionTexto, fechaTexto, numero, porEtiqueta } from "../services/misLives";
 
 const COLOR_A = "var(--viz-1)";
@@ -135,7 +137,15 @@ function Detalle({ detalle, etiquetas, alGuardar }) {
   const [verTabla, setVerTabla] = useState(false);
   const [momentos, setMomentos] = useState(null);
   const [vuelta, setVuelta] = useState(0);
+  const { datos: recortes, refrescar: refrescarRecortes } = useRecortes(pedir);
   const l = detalle.resumen;
+
+  const recortarUno = async (m) => {
+    const res = await pedir("recortar", { id: l.id, clave: m.clave });
+    if (!res?.ok) avisar(res?.error || "No se pudo agregar el recorte.", "error", "recortes-uno");
+    else avisar(`Recorte del minuto ${m.minuto} en la fila.`, "ok", "recortes-uno");
+    refrescarRecortes();
+  };
 
   useEffect(() => {
     let vigente = true;
@@ -182,7 +192,18 @@ function Detalle({ detalle, etiquetas, alGuardar }) {
       {verTabla && <TablaMinutos minutos={detalle.minutos} />}
       <EditorEtiqueta live={l} etiquetas={etiquetas} alGuardar={alGuardar} />
       <div className="lives-seccion">⭐ Mejores momentos</div>
-      <MejoresMomentos datos={momentos} pedir={pedir} alCambiarCarpeta={() => setVuelta((v) => v + 1)} />
+      <MejoresMomentos
+        datos={momentos}
+        pedir={pedir}
+        alCambiarCarpeta={() => setVuelta((v) => v + 1)}
+        accionExtra={(m) => (
+          <button className="btn btn-chico" disabled={!m.grabacion} title={m.grabacion ? "Cortar este momento de la grabación" : m.sinGrabacion} onClick={() => recortarUno(m)}>
+            ✂️ Recortar
+          </button>
+        )}
+      />
+      <div className="lives-seccion">✂️ Recortes</div>
+      <RecortesPanel live={l.id} datos={recortes} refrescar={refrescarRecortes} pedir={pedir} hayMomentos={!!momentos?.momentos?.some((m) => m.grabacion)} />
     </div>
   );
 }

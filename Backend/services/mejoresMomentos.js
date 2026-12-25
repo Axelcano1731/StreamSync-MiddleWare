@@ -116,6 +116,7 @@ export async function getMomentos(id) {
     }
   }
   for (const m of momentos) {
+    m.clave = `${m.tipo}-${m.hora}`; // para pedir su recorte
     m.quepaso = quePaso(m);
     m.grabacion = m.hora == null ? null : locate(m.hora, recs);
     if (!m.grabacion) m.sinGrabacion = recs.length ? 'No hay grabación de ese momento.' : aviso;
