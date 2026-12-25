@@ -264,28 +264,42 @@ if (!isFirstInstance) {
   });
 }
 
+// Desde Electron 43 la ventana para elegir un archivo o una carpeta ya no
+// recuerda dónde la dejaste: abre siempre en «Descargas». Aquí se recuerda la
+// última carpeta de cada ventana mientras StreamSync esté abierto.
+const ultimaCarpeta = {};
+function conCarpetaAnterior(tipo, opciones) {
+  return ultimaCarpeta[tipo] ? { ...opciones, defaultPath: ultimaCarpeta[tipo] } : opciones;
+}
+function recordarCarpeta(tipo, ruta, esCarpeta = false) {
+  if (ruta) ultimaCarpeta[tipo] = esCarpeta ? ruta : path.dirname(ruta);
+}
+
 // Elegir el programa de Java con la ventana de Windows (antes se escribía la
 // ruta a mano y el servidor ejecutaba lo que llegara).
 ipcMain.handle('elegir-java', async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
+  const result = await dialog.showOpenDialog(mainWindow, conCarpetaAnterior('java', {
     title: 'Elige el programa de Java (java.exe)',
     properties: ['openFile'],
     filters: [{ name: 'Java (java.exe, javaw.exe)', extensions: ['exe'] }],
-  });
-  return result.canceled ? null : result.filePaths[0] || null;
+  }));
+  const ruta = result.canceled ? null : result.filePaths[0] || null;
+  recordarCarpeta('java', ruta);
+  return ruta;
 });
 
 // «Preparar directo»: elegir un programa para abrirlo con el botón «Abrir».
 // Si es un acceso directo (.lnk), también se lee a qué programa apunta (para
 // saber si ya está abierto).
 ipcMain.handle('elegir-programa', async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
+  const result = await dialog.showOpenDialog(mainWindow, conCarpetaAnterior('programa', {
     title: 'Elige el programa que quieres abrir antes del directo',
     properties: ['openFile'],
     filters: [{ name: 'Programas y accesos directos', extensions: ['exe', 'lnk'] }],
-  });
+  }));
   const ruta = result.canceled ? null : result.filePaths[0] || null;
   if (!ruta) return null;
+  recordarCarpeta('programa', ruta);
   let destino = null;
   if (/\.lnk$/i.test(ruta)) {
     try {
@@ -299,11 +313,13 @@ ipcMain.handle('elegir-programa', async () => {
 
 // «Mis LIVE»: elegir una carpeta (por ejemplo, la de tus grabaciones).
 ipcMain.handle('elegir-carpeta', async (_event, titulo) => {
-  const result = await dialog.showOpenDialog(mainWindow, {
+  const result = await dialog.showOpenDialog(mainWindow, conCarpetaAnterior('carpeta', {
     title: typeof titulo === 'string' && titulo ? titulo.slice(0, 120) : 'Elige una carpeta',
     properties: ['openDirectory'],
-  });
-  return result.canceled ? null : result.filePaths[0] || null;
+  }));
+  const ruta = result.canceled ? null : result.filePaths[0] || null;
+  recordarCarpeta('carpeta', ruta, true);
+  return ruta;
 });
 
 // «Recortes»: abrir la carpeta de un recorte listo. Solo carpetas que estén
