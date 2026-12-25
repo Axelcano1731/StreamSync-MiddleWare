@@ -28,7 +28,7 @@ const COPY_LIST = [
   'config',
   'controllers',
   // 'data' NO va en el instalador: son los ajustes del desarrollador. Los
-  // datos de cada persona viven en %APPDATA%StreamSyncdatos.
+  // datos de cada persona viven en %APPDATA%\StreamSync\datos.
   'overlay',
   'routes',
   'services',

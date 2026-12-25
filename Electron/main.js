@@ -23,7 +23,7 @@ function getResourcePath(...segments) {
   return path.join(__dirname, '..', ...segments);
 }
 
-// Carpeta de datos: %APPDATA%StreamSyncdatos. Es del usuario (siempre se
+// Carpeta de datos: %APPDATA%\StreamSync\datos. Es del usuario (siempre se
 // puede escribir, aunque la app se instale para todos) y las actualizaciones
 // no la borran. Es la misma en modo desarrollo y en la app instalada.
 function getDataDir() {

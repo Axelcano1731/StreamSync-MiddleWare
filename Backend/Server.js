@@ -188,7 +188,7 @@ function createApp({ testRoutes = false } = {}) {
 }
 
 // Opciones:
-//   dataDir       carpeta de datos (por defecto %APPDATA%StreamSyncdatos)
+//   dataDir       carpeta de datos (por defecto %APPDATA%\StreamSync\datos)
 //   legacyDirs    carpetas extra donde buscar datos de versiones anteriores
 //   importLegacy  traer los datos anteriores la primera vez (por defecto sí,
 //                 salvo en pruebas, que usan STREAMSYNC_DATA_DIR)
