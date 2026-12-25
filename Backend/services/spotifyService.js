@@ -4,23 +4,19 @@
 
 import crypto from 'crypto';
 import fs from 'fs';
-import path from 'path';
 import { dataFile } from '../config/paths.js';
+import { readJson, writeJson, addNotice } from '../config/storage.js';
 
 // La sesión (refresh token) se guarda en Backend/data/ (ignorado por git) para
 // no tener que volver a autorizar Spotify cada vez que se reinicia la app.
-const authFile = () => dataFile('spotifyAuth.json');
+const AUTH_NAME = 'spotifyAuth.json';
+const authFile = () => dataFile(AUTH_NAME);
 
 function saveAuth() {
   try {
-    fs.mkdirSync(path.dirname(authFile()), { recursive: true });
-    fs.writeFileSync(
-      authFile(),
-      JSON.stringify({ clientId: spotifyState.clientId, refreshToken: spotifyState.refreshToken }),
-      'utf-8'
-    );
+    writeJson(AUTH_NAME, { clientId: spotifyState.clientId, refreshToken: spotifyState.refreshToken }, { backup: false });
   } catch (err) {
-    console.warn('🎵 No se pudo guardar la sesión de Spotify:', err.message);
+    addNotice('error', `No se pudo guardar la sesión de Spotify: ${err.message}`);
   }
 }
 
@@ -129,8 +125,7 @@ export async function handleCallback(code) {
  */
 export async function restoreSpotifySession() {
   try {
-    if (!fs.existsSync(authFile())) return false;
-    const saved = JSON.parse(fs.readFileSync(authFile(), 'utf-8'));
+    const saved = readJson(AUTH_NAME, null);
     if (!saved?.clientId || !saved?.refreshToken) return false;
 
     spotifyState.clientId = saved.clientId;

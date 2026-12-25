@@ -13,13 +13,8 @@
 import fs from 'fs';
 import path from 'path';
 import { dataFile, getDataDir } from '../config/paths.js';
+import { readJson, writeJson } from '../config/storage.js';
 import { externalizeEntry, isDataUrl, cleanupReplaced } from './mediaStore.js';
-
-function writeAtomic(file, data) {
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
-  fs.renameSync(tmp, file);
-}
 
 function countDataUrls(all) {
   let n = 0;
@@ -35,14 +30,10 @@ export function createMediaJsonStore({ fileName, category }) {
 
   const file = () => dataFile(fileName);
 
+  // Si el archivo está dañado, readJson recupera la última copia buena y avisa.
   function readFromDisk() {
-    try {
-      if (!fs.existsSync(file())) return {};
-      const parsed = JSON.parse(fs.readFileSync(file(), 'utf8'));
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch {
-      return {};
-    }
+    const parsed = readJson(fileName, {});
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   }
 
   // Migración del formato antiguo (archivos en base64 dentro del JSON).
@@ -61,8 +52,9 @@ export function createMediaJsonStore({ fileName, category }) {
     // 2) Cada archivo a su carpeta; en el JSON queda solo la dirección.
     for (const entry of Object.values(all)) externalizeEntry(category, entry);
 
-    // 3) Se reescribe el JSON ligero (temporal + renombrar: o queda el viejo o el nuevo).
-    writeAtomic(file(), all);
+    // 3) Se reescribe el JSON ligero (temporal + renombrar: o queda el viejo o el
+    //    nuevo). Sin copia normal: la copia del original ya se hizo arriba.
+    writeJson(fileName, all, { backup: false });
     console.log(`📦 ${fileName}: ${pending} archivo(s) separados en media/${category} en ${Date.now() - started} ms (copia del original en copias/antes-de-separar-media)`);
     return pending;
   }
@@ -75,9 +67,23 @@ export function createMediaJsonStore({ fileName, category }) {
     return cache;
   }
 
-  function save(all) {
-    cache = all;
-    writeAtomic(file(), all);
+  // Cambia una entrada y la guarda. Si no se puede guardar, deja la entrada
+  // como estaba (en memoria y en disco) y lanza el error en español.
+  function commit(key, next) {
+    const all = load();
+    const had = Object.prototype.hasOwnProperty.call(all, key);
+    const before = had ? all[key] : undefined;
+    if (next === undefined) delete all[key];
+    else all[key] = next;
+    try {
+      writeJson(fileName, all);
+    } catch (err) {
+      if (had) all[key] = before;
+      else delete all[key];
+      throw err;
+    }
+    if (before) cleanupReplaced(before, all);
+    return all;
   }
 
   return {
@@ -88,37 +94,26 @@ export function createMediaJsonStore({ fileName, category }) {
     },
     // Crea o reemplaza una entrada. Los campos data URL pasan a archivo.
     put(key, entry) {
-      const all = load();
-      const before = all[key] ? { ...all[key] } : null;
       const next = { ...entry };
       externalizeEntry(category, next);
-      all[key] = next;
-      save(all);
-      cleanupReplaced(before, all);
-      return all;
+      return commit(key, next);
     },
     // Mezcla campos en una entrada (la crea si no existe y `create` es true).
     merge(key, partial, { create = true } = {}) {
       const all = load();
       if (!all[key] && !create) return all;
-      const before = all[key] ? { ...all[key] } : null;
       const next = { ...(all[key] || {}), ...partial };
       externalizeEntry(category, next);
-      all[key] = next;
-      save(all);
-      cleanupReplaced(before, all);
-      return all;
+      return commit(key, next);
     },
     // Borra un campo de una entrada, o la entrada completa si no hay campo.
     remove(key, field) {
       const all = load();
       if (!all[key]) return all;
-      const before = { ...all[key] };
-      if (field) delete all[key][field];
-      else delete all[key];
-      save(all);
-      cleanupReplaced(before, all);
-      return all;
+      if (!field) return commit(key, undefined);
+      const next = { ...all[key] };
+      delete next[field];
+      return commit(key, next);
     },
     // Para pruebas: olvida la copia en memoria.
     _reset() {

@@ -23,6 +23,7 @@ import ChatPanel from "./components/ChatPanel";
 import KickPanel from "./components/KickPanel";
 import StickerSoundsPanel from "./components/StickerSoundsPanel";
 import { StickerSoundsProvider } from "./context/StickerSoundsContext";
+import Avisos from "./components/Avisos";
 
 const PAGE_TITLES = {
   dashboard: "Dashboard",
@@ -229,6 +230,7 @@ function App() {
           />
           {renderPage()}
         </div>
+        <Avisos />
       </div>
     </StickerSoundsProvider>
   );

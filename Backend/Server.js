@@ -14,7 +14,9 @@ import ttsRoutes from './routes/ttsRoutes.js';
 import { processEvent } from './services/eventEngine.js';
 import { controlBattle } from './services/avatarBattleService.js';
 import { restoreSpotifySession } from './services/spotifyService.js';
-import { configurePaths } from './config/paths.js';
+import { configurePaths, getDataDir } from './config/paths.js';
+import { importLegacyDataIfNeeded, legacyCandidates } from './config/legacyImport.js';
+import { addNotice } from './config/storage.js';
 import { mediaRoot } from './services/mediaStore.js';
 import { preloadAlertMedia } from './services/alertMediaService.js';
 import { preloadEntrances } from './services/entranceService.js';
@@ -149,12 +151,30 @@ function createApp() {
   return app;
 }
 
-export async function startBackendServer({ port = DEFAULT_PORT, dataDir } = {}) {
+// Opciones:
+//   dataDir       carpeta de datos (por defecto %APPDATA%StreamSyncdatos)
+//   legacyDirs    carpetas extra donde buscar datos de versiones anteriores
+//   importLegacy  traer los datos anteriores la primera vez (por defecto sí,
+//                 salvo en pruebas, que usan STREAMSYNC_DATA_DIR)
+export async function startBackendServer({
+  port = DEFAULT_PORT,
+  dataDir,
+  legacyDirs = [],
+  importLegacy = !process.env.STREAMSYNC_DATA_DIR,
+} = {}) {
   if (httpServer) {
     return { app: appInstance, server: httpServer, io: ioInstance, port };
   }
 
   configurePaths({ dataDir });
+  console.log(`📁 Datos de StreamSync en ${getDataDir()}`);
+  if (importLegacy) {
+    try {
+      importLegacyDataIfNeeded(getDataDir(), legacyCandidates(legacyDirs));
+    } catch (err) {
+      addNotice('error', `No se pudieron traer los datos de la versión anterior: ${err.message}`);
+    }
+  }
   // Ajustes con media en memoria (y migración del formato antiguo, si hace
   // falta) ANTES de aceptar eventos: así el primer evento no espera.
   preloadAlertMedia();

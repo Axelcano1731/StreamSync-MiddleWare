@@ -1,9 +1,7 @@
 // config/alertConfig.js
-import fs from 'fs';
-import path from 'path';
-import { dataFile } from './paths.js';
+import { readJson, writeJson, addNotice } from './storage.js';
 
-const configFile = () => dataFile('alertConfig.json');
+const CONFIG_NAME = 'alertConfig.json';
 
 function createOverlayPreset({
   id,
@@ -261,13 +259,6 @@ const DEFAULT_CONFIG = {
 
 let currentConfig = null;
 
-function ensureDataDir() {
-  const dataDir = path.dirname(configFile());
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
-  }
-}
-
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -322,32 +313,27 @@ function normalizeConfig(config) {
   return normalized;
 }
 
+// Lee los ajustes. Si el archivo está dañado, storage.readJson recupera la
+// última copia buena y avisa en pantalla.
 export function loadConfig() {
-  try {
-    ensureDataDir();
-    if (fs.existsSync(configFile())) {
-      const raw = fs.readFileSync(configFile(), 'utf-8');
-      currentConfig = normalizeConfig(JSON.parse(raw));
-    } else {
-      currentConfig = normalizeConfig(DEFAULT_CONFIG);
-      saveConfig(currentConfig);
+  const raw = readJson(CONFIG_NAME, null);
+  currentConfig = normalizeConfig(raw || DEFAULT_CONFIG);
+  if (!raw) {
+    try {
+      writeJson(CONFIG_NAME, currentConfig);
+    } catch (err) {
+      addNotice('error', err.message);
     }
-  } catch (err) {
-    console.warn('⚠️ Error loading config, using defaults:', err.message);
-    currentConfig = normalizeConfig(DEFAULT_CONFIG);
   }
   return currentConfig;
 }
 
+// Guarda los ajustes. Si no se puede, lanza el error con el motivo en español
+// para que el panel lo muestre.
 export function saveConfig(config) {
-  try {
-    ensureDataDir();
-    currentConfig = normalizeConfig(config);
-    fs.writeFileSync(configFile(), JSON.stringify(currentConfig, null, 2), 'utf-8');
-    console.log('💾 Alert config saved');
-  } catch (err) {
-    console.error('❌ Error saving config:', err.message);
-  }
+  currentConfig = normalizeConfig(config);
+  writeJson(CONFIG_NAME, currentConfig);
+  console.log('💾 Ajustes guardados');
 }
 
 export function getConfig() {

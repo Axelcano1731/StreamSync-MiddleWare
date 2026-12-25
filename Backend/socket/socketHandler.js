@@ -20,6 +20,7 @@ import { initMinecraftActions } from '../services/minecraftActionsService.js';
 import { initAlertMedia, emitAlertPreview } from '../services/alertMediaService.js';
 import { initEntrances, emitEntrancePreview } from '../services/entranceService.js';
 import { initGameActions } from '../services/gameActionsService.js';
+import { getNotices, onNotice } from '../config/storage.js';
 
 function emitConfig(io, config) {
   io.emit('alertConfig', config);
@@ -46,6 +47,9 @@ export default function socketHandler(io) {
   initGameActions(io);
   loadConfig();
   startSpotifyBroadcast();
+
+  // Avisos para la pantalla (archivo recuperado, no se pudo guardar...).
+  onNotice((notice) => io.emit('aviso', notice));
 
   const webhookEmitter = getWebhookEmitter();
   webhookEmitter.on('delivery', (entry) => {
@@ -79,13 +83,34 @@ export default function socketHandler(io) {
 
   io.on('connection', (socket) => {
     console.log('Dashboard client connected:', socket.id);
+
+    // Todas las órdenes del panel pasan por aquí: si una falla (por ejemplo, no
+    // se pudo guardar un ajuste), el servidor no se cae y el panel recibe el
+    // motivo en pantalla.
+    const on = (event, handler) => {
+      socket.on(event, async (...args) => {
+        try {
+          await handler(...args);
+        } catch (err) {
+          const message = err?.message || String(err);
+          console.error(`❌ ${event}: ${message}`);
+          const callback = args[args.length - 1];
+          if (typeof callback === 'function') callback({ ok: false, error: message });
+          socket.emit('aviso', { id: `error_${Date.now()}`, level: 'error', message, at: Date.now() });
+        }
+      });
+    };
+
+    // Avisos recientes (datos recuperados, migraciones...) para el panel que
+    // se acaba de abrir.
+    socket.emit('avisos', getNotices().filter((n) => Date.now() - n.at < 30 * 60 * 1000));
     socket.emit('minecraftStatus', getMinecraftStatus());
 
-    socket.on('connectToTikTok', async (username) => {
+    on('connectToTikTok', async (username) => {
       await connectToTikTok(username, io);
     });
 
-    socket.on('disconnectFromTikTok', () => {
+    on('disconnectFromTikTok', () => {
       cancelReconnect();
       disconnectConnection();
       resetGoalProgress();
@@ -94,60 +119,60 @@ export default function socketHandler(io) {
 
     // Kick es independiente de TikTok: se pueden tener las dos a la vez y sus
     // eventos entran por el mismo motor.
-    socket.on('connectToKick', async (channel) => {
+    on('connectToKick', async (channel) => {
       await connectToKick(channel, io);
     });
 
-    socket.on('disconnectFromKick', () => {
+    on('disconnectFromKick', () => {
       disconnectFromKick(io);
     });
 
-    socket.on('getAlertConfig', (callback) => {
+    on('getAlertConfig', (callback) => {
       const config = getConfig();
       if (typeof callback === 'function') callback(config);
       else socket.emit('alertConfig', config);
     });
 
-    socket.on('updateAlertConfig', (data) => {
+    on('updateAlertConfig', (data) => {
       const { section, config } = data;
       const updated = updateConfig(section, config);
       emitConfig(io, updated);
     });
 
-    socket.on('updateAlerts', (alertsConfig) => {
+    on('updateAlerts', (alertsConfig) => {
       const updated = updateConfig('alerts', alertsConfig);
       emitConfig(io, updated);
     });
 
-    socket.on('updateTTS', (ttsConfig) => {
+    on('updateTTS', (ttsConfig) => {
       const updated = updateConfig('tts', ttsConfig);
       io.emit('alertConfig', updated);
     });
 
     // Permisos de los comandos de música del chat (!pedir, !play, !skip, !song).
-    socket.on('getMusicCommands', (callback) => {
+    on('getMusicCommands', (callback) => {
       const musicCommands = getConfig().musicCommands;
       if (typeof callback === 'function') callback(musicCommands);
       else socket.emit('musicCommands', musicCommands);
     });
 
-    socket.on('updateMusicCommands', (musicCommands, callback) => {
+    on('updateMusicCommands', (musicCommands, callback) => {
       const updated = updateConfig('musicCommands', musicCommands);
       io.emit('musicCommands', updated.musicCommands);
       if (typeof callback === 'function') callback(updated.musicCommands);
     });
 
-    socket.on('updateGoals', (goalsConfig) => {
+    on('updateGoals', (goalsConfig) => {
       const updated = updateConfig('goals', goalsConfig);
       emitConfig(io, updated);
     });
 
-    socket.on('updateOverlayConfig', (overlayConfig) => {
+    on('updateOverlayConfig', (overlayConfig) => {
       const updated = updateConfig('overlay', overlayConfig);
       emitConfig(io, updated);
     });
 
-    socket.on('previewAlert', (eventType, callback) => {
+    on('previewAlert', (eventType, callback) => {
       try {
         const preview = emitPreviewAlert(eventType);
         if (typeof callback === 'function') {
@@ -161,7 +186,7 @@ export default function socketHandler(io) {
     });
 
     // Vista previa de las alertas visuales (imagen/GIF + sonido + texto).
-    socket.on('previewAlertMedia', (eventType, callback) => {
+    on('previewAlertMedia', (eventType, callback) => {
       try {
         const preview = emitAlertPreview(typeof eventType === 'string' ? eventType : 'gift');
         if (typeof callback === 'function') callback({ ok: true, preview });
@@ -171,7 +196,7 @@ export default function socketHandler(io) {
     });
 
     // Vista previa de una entrada de superfan (video + música por usuario).
-    socket.on('previewEntrance', (key, callback) => {
+    on('previewEntrance', (key, callback) => {
       try {
         const preview = emitEntrancePreview(typeof key === 'string' ? key : '*subscriber');
         if (typeof callback === 'function') callback({ ok: true, preview });
@@ -180,7 +205,7 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('battleControl', (action, callback) => {
+    on('battleControl', (action, callback) => {
       try {
         controlBattle(typeof action === 'string' ? action : 'reset');
         if (typeof callback === 'function') callback({ ok: true });
@@ -190,7 +215,7 @@ export default function socketHandler(io) {
     });
 
     // VS Battle (overlay de marcador): reinicia el conteo en todos los overlays.
-    socket.on('vsBattleControl', (action, callback) => {
+    on('vsBattleControl', (action, callback) => {
       try {
         const act = typeof action === 'string' ? action : 'reset';
         io.emit('vsBattle:control', { action: act });
@@ -203,7 +228,7 @@ export default function socketHandler(io) {
 
     // VS Battle: marcador de rondas ganadas ("Win a / b"). Ajuste manual.
     // Payload admitido: { side:'A'|'B', delta:+1|-1 } · { a, b } (absoluto) · { reset:true }.
-    socket.on('vsBattleWins', (payload, callback) => {
+    on('vsBattleWins', (payload, callback) => {
       try {
         const cur = getConfig().vsBattle?.wins || { a: 0, b: 0 };
         let a = Number(cur.a) || 0;
@@ -229,19 +254,19 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('updateWebhooks', (webhooksConfig) => {
+    on('updateWebhooks', (webhooksConfig) => {
       const updated = updateConfig('webhooks', webhooksConfig);
       io.emit('alertConfig', updated);
       socket.emit('webhookHistory', getWebhookHistory());
     });
 
-    socket.on('getWebhookHistory', (callback) => {
+    on('getWebhookHistory', (callback) => {
       const history = getWebhookHistory();
       if (typeof callback === 'function') callback(history);
       else socket.emit('webhookHistory', history);
     });
 
-    socket.on('testWebhook', async (webhookId, callback) => {
+    on('testWebhook', async (webhookId, callback) => {
       try {
         const result = await sendTestWebhook(webhookId);
         if (typeof callback === 'function') {
@@ -258,56 +283,56 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('getStats', (callback) => {
+    on('getStats', (callback) => {
       const stats = getAllStats();
       if (typeof callback === 'function') callback(stats);
       else socket.emit('stats', stats);
     });
 
-    socket.on('getTopDonors', (callback) => {
+    on('getTopDonors', (callback) => {
       const donors = getTopDonors(10);
       if (typeof callback === 'function') callback(donors);
       else socket.emit('topDonors', donors);
     });
 
-    socket.on('getTopChatters', (callback) => {
+    on('getTopChatters', (callback) => {
       const chatters = getTopChatters(10);
       if (typeof callback === 'function') callback(chatters);
       else socket.emit('topChatters', chatters);
     });
 
-    socket.on('getSessionSummary', (callback) => {
+    on('getSessionSummary', (callback) => {
       const summary = getSessionSummary();
       if (typeof callback === 'function') callback(summary);
       else socket.emit('sessionSummary', summary);
     });
 
-    socket.on('getSpotifyStatus', (callback) => {
+    on('getSpotifyStatus', (callback) => {
       const status = getSpotifyStatus();
       if (typeof callback === 'function') callback(status);
       else socket.emit('spotifyStatus', status);
     });
 
-    socket.on('getSpotifyNowPlaying', async (callback) => {
+    on('getSpotifyNowPlaying', async (callback) => {
       const track = await getCurrentTrack();
       if (typeof callback === 'function') callback(track || { isPlaying: false });
       else socket.emit('nowPlaying', track || { isPlaying: false });
     });
 
-    socket.on('getMinecraftStatus', (callback) => {
+    on('getMinecraftStatus', (callback) => {
       const status = getMinecraftStatus();
       if (typeof callback === 'function') callback(status);
       else socket.emit('minecraftStatus', status);
     });
 
-    socket.on('getMinecraftSuggestedPaths', (arg1, arg2) => {
+    on('getMinecraftSuggestedPaths', (arg1, arg2) => {
       const { payload, callback } = resolveCallback(arg1, arg2);
       const version = typeof payload === 'string' ? payload : payload?.minecraftVersion;
       const paths = getSuggestedMinecraftPaths(version || '1.21');
       if (typeof callback === 'function') callback(paths);
     });
 
-    socket.on('validateMinecraftConfig', async (arg1, arg2) => {
+    on('validateMinecraftConfig', async (arg1, arg2) => {
       const { payload, callback } = resolveCallback(arg1, arg2);
 
       try {
@@ -326,7 +351,7 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('updateMinecraftConfig', (arg1, arg2) => {
+    on('updateMinecraftConfig', (arg1, arg2) => {
       const { payload, callback } = resolveCallback(arg1, arg2);
       const updated = updateConfig('minecraft', payload || {});
       const status = getMinecraftStatus();
@@ -338,7 +363,7 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('startMinecraftServer', async (arg1, arg2) => {
+    on('startMinecraftServer', async (arg1, arg2) => {
       const { payload, callback } = resolveCallback(arg1, arg2);
 
       try {
@@ -353,7 +378,7 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('stopMinecraftServer', async (callback) => {
+    on('stopMinecraftServer', async (callback) => {
       try {
         const status = await stopMinecraftServer();
         if (typeof callback === 'function') callback({ ok: true, status });
@@ -362,7 +387,7 @@ export default function socketHandler(io) {
       }
     });
 
-    socket.on('sendMinecraftCommand', async (command, callback) => {
+    on('sendMinecraftCommand', async (command, callback) => {
       try {
         const status = await sendMinecraftCommand(command);
         if (typeof callback === 'function') callback({ ok: true, status });

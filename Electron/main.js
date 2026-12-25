@@ -4,6 +4,7 @@ const { pathToFileURL } = require('url');
 
 let mainWindow = null;
 let backendController = null;
+let backendModule = null;
 let updateInterval = null;
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
@@ -16,20 +17,33 @@ function getResourcePath(...segments) {
   return path.join(__dirname, '..', ...segments);
 }
 
-async function startBackend() {
-  const backendEntry = getResourcePath('Backend', 'Server.js');
-  const backendModule = await import(pathToFileURL(backendEntry).href);
-
-  backendController = await backendModule.startBackendServer({ port: 3000 });
+// Carpeta de datos: %APPDATA%StreamSyncdatos. Es del usuario (siempre se
+// puede escribir, aunque la app se instale para todos) y las actualizaciones
+// no la borran. Es la misma en modo desarrollo y en la app instalada.
+function getDataDir() {
+  return path.join(app.getPath('appData'), 'StreamSync', 'datos');
 }
 
+async function startBackend() {
+  const backendEntry = getResourcePath('Backend', 'Server.js');
+  backendModule = await import(pathToFileURL(backendEntry).href);
+
+  backendController = await backendModule.startBackendServer({
+    port: 3000,
+    dataDir: getDataDir(),
+    // Donde las versiones 1.0.x guardaban los datos (dentro del programa).
+    legacyDirs: [getResourcePath('Backend', 'data')],
+  });
+}
+
+let backendStopped = false;
 async function stopBackend() {
-  if (backendController?.stopBackendServer) {
-    try {
-      await backendController.stopBackendServer();
-    } catch (error) {
-      console.error('❌ Error cerrando el backend:', error);
-    }
+  if (backendStopped || !backendModule?.stopBackendServer) return;
+  backendStopped = true;
+  try {
+    await backendModule.stopBackendServer();
+  } catch (error) {
+    console.error('❌ Error cerrando el backend:', error);
   }
 }
 

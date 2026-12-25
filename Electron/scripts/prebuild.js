@@ -27,12 +27,12 @@ const COPY_LIST = [
   'package-lock.json',
   'config',
   'controllers',
-  'data',
+  // 'data' NO va en el instalador: son los ajustes del desarrollador. Los
+  // datos de cada persona viven en %APPDATA%StreamSyncdatos.
   'overlay',
   'routes',
   'services',
   'socket',
-  'sounds',
 ];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

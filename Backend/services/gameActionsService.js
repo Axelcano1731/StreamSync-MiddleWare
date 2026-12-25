@@ -14,12 +14,10 @@
 // Diferencia con webhookService.js: aquel manda POST con JSON a servicios
 // externos (Discord, n8n...). Este manda GET/POST con QUERY PARAMS a un juego
 // local, resolviendo placeholders y repitiendo la llamada según el combo.
-import fs from 'fs';
-import path from 'path';
 import { GAME_PRESETS } from './gamePresets.js';
-import { dataFile } from '../config/paths.js';
+import { readJson, writeJson, addNotice } from '../config/storage.js';
 
-const fileName = () => dataFile('gameActions.json');
+const FILE_NAME = 'gameActions.json';
 
 // Eventos del live que pueden disparar una acción de juego.
 export const GAME_EVENT_TYPES = [
@@ -128,28 +126,22 @@ function normalizeConfig(raw = {}) {
 function load() {
   if (cache) return cache;
 
-  try {
-    if (fs.existsSync(fileName())) {
-      cache = normalizeConfig(JSON.parse(fs.readFileSync(fileName(), 'utf8')));
-    } else {
-      cache = normalizeConfig(DEFAULT_CONFIG);
+  const raw = readJson(FILE_NAME, null);
+  cache = normalizeConfig(raw || DEFAULT_CONFIG);
+  if (!raw) {
+    try {
       persist(cache);
+    } catch (err) {
+      addNotice('error', err.message);
     }
-  } catch {
-    cache = normalizeConfig(DEFAULT_CONFIG);
   }
 
   return cache;
 }
 
+// Guarda la config. Si no se puede, lanza el error (el panel muestra el motivo).
 function persist(config) {
-  try {
-    const dir = path.dirname(fileName());
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(fileName(), JSON.stringify(config, null, 2), 'utf8');
-  } catch (err) {
-    console.warn('No se pudo guardar gameActions.json:', err.message);
-  }
+  writeJson(FILE_NAME, config);
 }
 
 function broadcast(config) {
