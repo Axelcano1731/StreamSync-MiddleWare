@@ -33,6 +33,7 @@ import {
   noteBlockedOrigin,
   NO_PERMISSION,
 } from './services/access.js';
+import { isPortAnswering, portBusyError } from './services/portCheck.js';
 
 const warnBlocked = (origin) => noteBlockedOrigin(origin, (message) => addNotice('warn', message));
 
@@ -208,6 +209,12 @@ export async function startBackendServer({
     return { app: appInstance, server: httpServer, io: ioInstance, port };
   }
 
+  // Mismo puerto siempre (tus fuentes apuntan ahí): si alguien ya contesta en
+  // él, se dice quién y no se cambia a otro puerto en silencio.
+  if (port && ((await isPortAnswering(port, '127.0.0.1')) || (await isPortAnswering(port, '::1')))) {
+    throw await portBusyError(port);
+  }
+
   configurePaths({ dataDir });
   console.log(`📁 Datos de StreamSync en ${getDataDir()}`);
   if (importLegacy) {
@@ -251,32 +258,31 @@ export async function startBackendServer({
   // Recupera la sesión de Spotify guardada (no bloquea el arranque).
   restoreSpotifySession().catch(() => {});
 
-  let currentPort = port;
-
-  await new Promise((resolve, reject) => {
-    const onError = (error) => {
-      if (error.code === 'EADDRINUSE') {
-        console.log(`⚠️ Puerto ${currentPort} en uso, probando ${currentPort + 1}...`);
-        currentPort++;
-        httpServer.listen(currentPort, '127.0.0.1');
-      } else {
-        httpServer?.off('listening', onListening);
+  try {
+    await new Promise((resolve, reject) => {
+      const onError = (error) => {
+        httpServer.off('listening', onListening);
         reject(error);
-      }
-    };
+      };
+      const onListening = () => {
+        httpServer.off('error', onError);
+        resolve();
+      };
+      httpServer.once('error', onError);
+      httpServer.once('listening', onListening);
+      // Solo en este equipo (antes escuchaba en toda la red).
+      httpServer.listen(port, '127.0.0.1');
+    });
+  } catch (error) {
+    const failedIo = ioInstance;
+    httpServer = null;
+    ioInstance = null;
+    appInstance = null;
+    failedIo?.close();
+    throw error.code === 'EADDRINUSE' ? await portBusyError(port) : error;
+  }
 
-    const onListening = () => {
-      httpServer?.off('error', onError);
-      resolve();
-    };
-
-    httpServer.on('error', onError);
-    httpServer.once('listening', onListening);
-    // Solo en este equipo (antes escuchaba en toda la red).
-    httpServer.listen(currentPort, '127.0.0.1');
-  });
-
-  currentPort = httpServer.address().port;
+  const currentPort = httpServer.address().port;
   setAccessPort(currentPort);
   ipv6Forwarder = await startIpv6Forwarder(currentPort);
 

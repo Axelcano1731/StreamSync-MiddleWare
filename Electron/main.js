@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, session, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain } = require('electron');
 const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
@@ -32,7 +32,7 @@ function getDataDir() {
 
 async function startBackend() {
   const backendEntry = getResourcePath('Backend', 'Server.js');
-  backendModule = await import(pathToFileURL(backendEntry).href);
+  backendModule = backendModule || (await import(pathToFileURL(backendEntry).href));
 
   backendController = await backendModule.startBackendServer({
     port: 3000,
@@ -177,20 +177,35 @@ async function setupAutoUpdater() {
   }, 1000 * 60 * 30);
 }
 
+// Arranca el servidor en el puerto 3000. Si otro programa lo usa, dice cuál
+// y deja reintentar (antes se cambiaba al 3001 en silencio y las fuentes de
+// Streamlabs, que apuntan al 3000, dejaban de recibir nada).
+async function startBackendOrAsk() {
+  for (;;) {
+    try {
+      await startBackend();
+      return true;
+    } catch (error) {
+      if (error.code !== 'PUERTO_OCUPADO') throw error;
+      const { response } = await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['Reintentar', 'Salir'],
+        defaultId: 0,
+        cancelId: 1,
+        title: 'El puerto 3000 está ocupado',
+        message: 'StreamSync no puede abrirse todavía.',
+        detail: error.message,
+      });
+      if (response !== 0) return false;
+    }
+  }
+}
+
 async function initializeApp() {
   try {
-    await startBackend();
-
-    const actualPort = backendController?.port;
-    if (actualPort && actualPort !== 3000) {
-      console.log(`🔌 Redirigiendo tráfico interno del puerto 3000 al ${actualPort}...`);
-      session.defaultSession.webRequest.onBeforeRequest(
-        { urls: ['http://localhost:3000/*', 'ws://localhost:3000/*'] },
-        (details, callback) => {
-          const newUrl = details.url.replace('localhost:3000', `localhost:${actualPort}`);
-          callback({ redirectURL: newUrl });
-        }
-      );
+    if (!(await startBackendOrAsk())) {
+      app.quit();
+      return;
     }
 
     await createWindow();
@@ -205,6 +220,20 @@ async function initializeApp() {
   }
 }
 
+// Una sola ventana: si abres StreamSync otra vez, se trae al frente la que ya
+// estaba abierta (antes se abría otra copia con otro servidor).
+const isFirstInstance = app.requestSingleInstanceLock();
+if (!isFirstInstance) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+}
+
 // Elegir el programa de Java con la ventana de Windows (antes se escribía la
 // ruta a mano y el servidor ejecutaba lo que llegara).
 ipcMain.handle('elegir-java', async () => {
@@ -216,7 +245,7 @@ ipcMain.handle('elegir-java', async () => {
   return result.canceled ? null : result.filePaths[0] || null;
 });
 
-app.whenReady().then(initializeApp);
+if (isFirstInstance) app.whenReady().then(initializeApp);
 
 app.on('window-all-closed', async () => {
   clearInterval(updateInterval);
