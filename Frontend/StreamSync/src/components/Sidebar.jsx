@@ -3,6 +3,7 @@ import { useStickerSounds } from "../context/stickerSoundsStore";
 
 const NAV_ITEMS = [
   { key: "dashboard", icon: "📊", label: "Dashboard" },
+  { key: "simulator", icon: "🧪", label: "Simulador" },
   { key: "kick", icon: "🟢", label: "Kick" },
   { key: "chat", icon: "💬", label: "Chat" },
   { key: "stickers", icon: "🔊", label: "Sticker Sounds" },

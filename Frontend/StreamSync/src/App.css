@@ -2065,3 +2065,64 @@ button.alert-config-card {
   color: var(--text-primary);
   font: inherit;
 }
+
+/* ═══════ SIMULADOR ═══════ */
+.sim-warning {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fbbf24;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.sim-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  max-width: 420px;
+}
+
+.sim-hint {
+  font-size: 0.72em;
+  color: var(--text-muted);
+}
+
+.sim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 6px 0 16px;
+}
+
+.sim-btn {
+  flex-direction: column;
+  padding: 14px 10px;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.sim-btn:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-light);
+}
+
+.sim-btn-icon {
+  font-size: 1.5em;
+}
+
+.sim-full {
+  display: flex;
+  gap: 10px;
+  max-width: 520px;
+}
+
+.sim-progress {
+  margin-top: 10px;
+  font-size: 0.8em;
+  color: var(--text-secondary);
+}

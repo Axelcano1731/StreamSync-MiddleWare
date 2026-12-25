@@ -179,7 +179,8 @@ export function handleAlertEvent(eventType, data = {}) {
     lastFired[key] = now;
   }
 
-  const payload = buildAlertTrigger(key, data, media);
+  // Los eventos del Simulador llegan con prueba: true.
+  const payload = { ...buildAlertTrigger(key, data, media), ...(data.prueba ? { prueba: true } : {}) };
   ioRef.emit('alertMedia', payload);
   ioRef.of('/overlay').emit('alertMedia', payload);
 }

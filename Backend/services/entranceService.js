@@ -187,7 +187,8 @@ export function handleEntranceEvent(eventType, data = {}) {
   }
   lastFired[track] = now;
 
-  const payload = buildEntranceTrigger(key, data, media);
+  // Los eventos del Simulador llegan con prueba: true.
+  const payload = { ...buildEntranceTrigger(key, data, media), ...(data.prueba ? { prueba: true } : {}) };
   ioRef.emit('entranceMedia', payload);
   ioRef.of('/overlay').emit('entranceMedia', payload);
 }

@@ -30,6 +30,7 @@ import { getNotices, onNotice } from '../config/storage.js';
 import { canCommand, NO_PERMISSION } from '../services/access.js';
 import { getLivesDir } from '../services/liveRecorder.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
+import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
 
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
 // consultas que no cambian nada.
@@ -232,6 +233,26 @@ export default function socketHandler(io) {
           callback({ ok: false, error: error.message });
         }
       }
+    });
+
+    // Simulador: eventos de prueba (prueba: true, no cuentan en estadísticas).
+    // Si algo falla, el panel ve el motivo (lo maneja on()).
+    on('simulate', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const { kind, ...options } = payload && typeof payload === 'object' ? payload : { kind: payload };
+      const result = simulate(kind, io, options);
+      if (callback) callback({ ok: true, ...result });
+    });
+
+    on('stopSimulation', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      const stopped = stopSimulation();
+      if (callback) callback({ ok: true, stopped });
+    });
+
+    on('getSimulationStatus', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      if (callback) callback(getSimulationStatus());
     });
 
     // Vista previa de las alertas visuales (imagen/GIF + sonido + texto).

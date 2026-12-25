@@ -242,6 +242,7 @@ function createAlertEvent(eventType, data, alertConfig, meta = {}) {
     templateContext,
     data,
     meta,
+    ...(data.prueba ? { prueba: true } : {}),
     config: {
       sound: alertConfig.sound,
       volume: alertConfig.volume,
@@ -432,7 +433,8 @@ export function processEvent(eventType, data) {
     console.warn(`Error enviando webhooks para ${eventType}:`, err.message);
   });
 
-  syncGoalProgress(eventType, data);
+  // Lo simulado (prueba: true) no sube las metas.
+  if (!data.prueba) syncGoalProgress(eventType, data);
 
   // Puente Bedrock Box: dispara comandos de Minecraft segun los gifts/eventos.
   // Va antes del check de alertas para que los comandos corran aunque la alerta
@@ -562,6 +564,7 @@ function buildTTSEvent(eventType, data, ttsConfig) {
     pitch: ttsConfig.pitch,
     volume: ttsConfig.volume,
     priority: eventType === 'gift' ? 1 : 0,
+    ...(data.prueba ? { prueba: true } : {}),
   };
 }
 

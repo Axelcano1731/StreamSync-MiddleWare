@@ -17,6 +17,7 @@ import { seeSticker } from "../services/stickerLibrary.js";
 import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
 import { isDuplicateMessage, isFirstFollow } from "../services/eventGuard.js";
 import { recordRaw } from "../services/liveRecorder.js";
+import { EventEmitter } from "events";
 
 // Profile picture cache — persists across events so chat can use pics from gift/follow/member
 const profilePicCache = new Map();
@@ -279,6 +280,23 @@ export async function connectToTikTok(username, io) {
 }
 
 // Al arrancar: si "Conectar sola" está encendido y hay usuario guardado.
+// ====== SIMULADOR ======
+// Una «conexión» de mentira con los mismos manejadores que la de TikTok, pero
+// en modo prueba (ver attachEventHandlers). No toca la conexión real: se
+// puede simular con el LIVE conectado o sin él.
+let simConnection = null;
+let simIo = null;
+
+export function simulateTikTokEvent(event, data, io) {
+  if (!simConnection || simIo !== io) {
+    simConnection?.removeAllListeners();
+    simConnection = new EventEmitter();
+    simIo = io;
+    attachEventHandlers(simConnection, io, () => false, { prueba: true });
+  }
+  simConnection.emit(event, data);
+}
+
 export function startAutoConnect(io) {
   conn.io = io;
   const settings = getConfig().tiktok || {};
@@ -336,7 +354,18 @@ function rememberUsername(username) {
 
 // ====================== Eventos del LIVE ======================
 
-function attachEventHandlers(connection, io, isStale) {
+function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
+  // Eventos simulados (botones del Simulador): pasan por este mismo camino
+  // que los de TikTok, para probar todo igual que en un LIVE, pero salen con
+  // prueba: true y no cuentan en estadísticas, metas, registro del LIVE ni
+  // biblioteca de stickers.
+  const mark = (data) => (prueba ? { ...data, prueba: true } : data);
+  const out = prueba ? { emit: (event, data) => io.emit(event, mark(data)) } : io;
+  const track = prueba ? () => {} : trackEvent;
+  const handle = prueba ? (type, data) => processEvent(type, mark(data)) : processEvent;
+  const keepSticker = prueba ? () => {} : seeSticker;
+  const record = prueba ? () => {} : recordRaw;
+  const firstFollowOf = prueba ? () => true : isFirstFollow;
   const username = conn.username;
 
   // ====== ESTADO ======
@@ -438,9 +467,9 @@ function attachEventHandlers(connection, io, isStale) {
     const idTag = `${isMod ? ' 🛡️MOD' : ''}${isSub ? ' ⭐SUB' : ''}${fansClubLevel ? ' 💖FAN' + fansClubLevel : ''}${isFollowerOf ? ' ➕FOLL' : ''}`;
     const stickerTag = stickers.length ? ` [+${stickers.length} sticker]` : '';
     console.log(`💬 [CHAT] ${user}:${idTag} ${comment}${stickerTag} | pic=${profilePic ? 'YES' : 'NULL(cache:' + profilePicCache.size + ')'}`);
-    io.emit("chat", eventData);
-    trackEvent('chat', eventData);
-    processEvent('chat', eventData);
+    out.emit("chat", eventData);
+    track('chat', eventData);
+    handle('chat', eventData);
 
     // Anti-spam: un mensaje puede traer muchas copias del mismo sticker.
     // Disparamos el panel y el sonido SOLO una vez por sticker distinto por mensaje.
@@ -450,7 +479,7 @@ function attachEventHandlers(connection, io, isStale) {
       if (seenStickers.has(key)) continue;
       seenStickers.add(key);
 
-      io.emit("emote", {
+      out.emit("emote", {
         uniqueId: user,
         emoteId: key,
         emoteImage: st.emoteImage,
@@ -459,7 +488,7 @@ function attachEventHandlers(connection, io, isStale) {
 
       const stickerSound = getStickerSoundForGift(key);
       if (stickerSound && stickerSound.enabled !== false) {
-        io.emit("stickerSound", {
+        out.emit("stickerSound", {
           giftName: key,
           // Dirección del audio (/media/stickers/...), ya no el archivo completo.
           soundData: stickerSound.soundData,
@@ -476,7 +505,7 @@ function attachEventHandlers(connection, io, isStale) {
       markEmoteEmitted(user, key);
 
       // Queda guardado en la biblioteca (para ponerle sonido sin estar en vivo).
-      seeSticker({ key, image: st.emoteImage });
+      keepSticker({ key, image: st.emoteImage });
     }
   });
 
@@ -491,9 +520,9 @@ function attachEventHandlers(connection, io, isStale) {
     };
 
     console.log(`❤️ [LIKE] ${user} envió ${data.likeCount} likes`);
-    io.emit("like", eventData);
-    trackEvent('like', eventData);
-    processEvent('like', eventData);
+    out.emit("like", eventData);
+    track('like', eventData);
+    handle('like', eventData);
   });
 
   // ====== FOLLOW ======
@@ -503,17 +532,17 @@ function attachEventHandlers(connection, io, isStale) {
     const profilePic = cacheAndGetPic(data.user);
     // Cada persona cuenta una vez por LIVE (aunque deje de seguir y vuelva).
     // firstFollow es un campo nuevo para la página de alertas.
-    const firstFollow = isFirstFollow(user);
+    const firstFollow = firstFollowOf(user);
     const eventData = { uniqueId: user, profilePic, firstFollow };
 
-    io.emit("follow", eventData);
+    out.emit("follow", eventData);
     if (!firstFollow) {
       console.log(`➕ [FOLLOW] ${user} volvió a seguir (ya contaba en este LIVE)`);
       return;
     }
     console.log(`➕ [FOLLOW] ${user} ahora sigue al streamer`);
-    trackEvent('follow', eventData);
-    processEvent('follow', eventData);
+    track('follow', eventData);
+    handle('follow', eventData);
   });
 
   // ====== SHARE ======
@@ -523,23 +552,26 @@ function attachEventHandlers(connection, io, isStale) {
     const eventData = { uniqueId: user };
 
     console.log(`↪️ [SHARE] ${user} compartió el directo`);
-    io.emit("share", eventData);
-    trackEvent('share', eventData);
-    processEvent('share', eventData);
+    out.emit("share", eventData);
+    track('share', eventData);
+    handle('share', eventData);
   });
 
   // ====== SUBSCRIBE (suscriptores) ======
-  if (WebcastEvent.SUBSCRIBE) {
-    connection.on(WebcastEvent.SUBSCRIBE, (data) => {
+  // OJO: tiktok-live-connector 2.1.0 no tiene WebcastEvent.SUBSCRIBE, así que
+  // de TikTok no llega nunca. El simulador sí la usa (con el nombre "subscribe").
+  const SUBSCRIBE = WebcastEvent.SUBSCRIBE ?? (prueba ? 'subscribe' : null);
+  if (SUBSCRIBE) {
+    connection.on(SUBSCRIBE, (data) => {
       if (isStale() || isDuplicateMessage('subscribe', data)) return;
       const user = data.user?.uniqueId ?? "Usuario desconocido";
       const profilePic = cacheAndGetPic(data.user);
       const eventData = { uniqueId: user, profilePic };
 
       console.log(`⭐ [SUBSCRIBE] ${user} se suscribió`);
-      io.emit("subscribe", eventData);
-      trackEvent('subscribe', eventData);
-      processEvent('subscribe', eventData);
+      out.emit("subscribe", eventData);
+      track('subscribe', eventData);
+      handle('subscribe', eventData);
     });
   }
 
@@ -609,14 +641,14 @@ function attachEventHandlers(connection, io, isStale) {
       };
 
       console.log(`🎁 [GIFT] ${userId} → ${repeatCount}× ${name} • ${cost}💎 ${isStreak ? '[combo' : '[single'} grp=${groupId} msg=${String(eventData.msgId ?? '').slice(-6)}]`);
-      io.emit("gift", eventData);
-      trackEvent('gift', eventData);
-      processEvent('gift', eventData);
+      out.emit("gift", eventData);
+      track('gift', eventData);
+      handle('gift', eventData);
 
       // Emit sticker sound if configured
       const stickerSound = getStickerSoundForGift(name);
       if (stickerSound && stickerSound.enabled !== false) {
-        io.emit("stickerSound", {
+        out.emit("stickerSound", {
           giftName: name,
           // Dirección del audio (/media/stickers/...), ya no el archivo completo.
           soundData: stickerSound.soundData,
@@ -664,14 +696,14 @@ function attachEventHandlers(connection, io, isStale) {
         };
 
         console.log(`🎟️ [EMOTE] ${userId} → sticker ${eventData.emoteId?.slice(0, 12)}…`);
-        io.emit("emote", eventData);
-        trackEvent('emote', eventData);
-        processEvent('emote', eventData);
+        out.emit("emote", eventData);
+        track('emote', eventData);
+        handle('emote', eventData);
 
         // Reproducir sonido si este sticker tiene uno asignado (key = emoteId)
         const stickerSound = getStickerSoundForGift(eventData.emoteId);
         if (stickerSound && stickerSound.enabled !== false) {
-          io.emit("stickerSound", {
+          out.emit("stickerSound", {
             giftName: eventData.emoteId,
             // Dirección del audio (/media/stickers/...), ya no el archivo completo.
             soundData: stickerSound.soundData,
@@ -684,7 +716,7 @@ function attachEventHandlers(connection, io, isStale) {
         }
 
         markEmoteEmitted(userId, key);
-        seeSticker({ key, image: emoteImage });
+        keepSticker({ key, image: emoteImage });
       }
     } catch (err) {
       console.error("Error procesando EMOTE:", err);
@@ -720,9 +752,9 @@ function attachEventHandlers(connection, io, isStale) {
     };
 
     console.log(`👋 [JOIN] ${user} se unió al directo${isSub ? ' ⭐SUB' : ''}${fansClubLevel ? ' 💖FAN' + fansClubLevel : ''}`);
-    io.emit("memberJoin", eventData);
-    trackEvent('memberJoin', eventData);
-    processEvent('memberJoin', eventData);
+    out.emit("memberJoin", eventData);
+    track('memberJoin', eventData);
+    handle('memberJoin', eventData);
   });
 
   // ====== SUPER FAN ======
@@ -732,7 +764,7 @@ function attachEventHandlers(connection, io, isStale) {
   connection.on(WebcastEvent.SUPER_FAN, (data) => {
     if (isStale() || isDuplicateMessage('superFan', data)) return;
     console.log('⭐ [SUPERFAN] mensaje recibido (guardado en el registro del LIVE)');
-    recordRaw('superfan', data);
+    record('superfan', data);
   });
 
   // ====== ROOM USER (viewer count) ======
@@ -740,7 +772,7 @@ function attachEventHandlers(connection, io, isStale) {
     if (isStale()) return;
     const viewerCount = data.viewerCount ?? 0;
     console.log(`👁️ [VIEWERS] ${viewerCount} espectadores`);
-    io.emit("roomUser", { viewerCount });
-    trackEvent('roomUser', { viewerCount });
+    out.emit("roomUser", { viewerCount });
+    track('roomUser', { viewerCount });
   });
 }
