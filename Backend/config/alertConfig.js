@@ -1,11 +1,9 @@
 // config/alertConfig.js
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { dataFile } from './paths.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const CONFIG_FILE = path.join(__dirname, '..', 'data', 'alertConfig.json');
+const configFile = () => dataFile('alertConfig.json');
 
 function createOverlayPreset({
   id,
@@ -264,7 +262,7 @@ const DEFAULT_CONFIG = {
 let currentConfig = null;
 
 function ensureDataDir() {
-  const dataDir = path.dirname(CONFIG_FILE);
+  const dataDir = path.dirname(configFile());
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
   }
@@ -327,8 +325,8 @@ function normalizeConfig(config) {
 export function loadConfig() {
   try {
     ensureDataDir();
-    if (fs.existsSync(CONFIG_FILE)) {
-      const raw = fs.readFileSync(CONFIG_FILE, 'utf-8');
+    if (fs.existsSync(configFile())) {
+      const raw = fs.readFileSync(configFile(), 'utf-8');
       currentConfig = normalizeConfig(JSON.parse(raw));
     } else {
       currentConfig = normalizeConfig(DEFAULT_CONFIG);
@@ -345,7 +343,7 @@ export function saveConfig(config) {
   try {
     ensureDataDir();
     currentConfig = normalizeConfig(config);
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(currentConfig, null, 2), 'utf-8');
+    fs.writeFileSync(configFile(), JSON.stringify(currentConfig, null, 2), 'utf-8');
     console.log('💾 Alert config saved');
   } catch (err) {
     console.error('❌ Error saving config:', err.message);

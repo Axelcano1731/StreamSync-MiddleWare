@@ -601,6 +601,7 @@ export function startSpotifyBroadcast() {
   }, 5000);
 }
 
+// unref(): esta limpieza no debe mantener vivo el proceso por sí sola.
 setInterval(() => {
   const now = Date.now();
 
@@ -615,4 +616,4 @@ setInterval(() => {
       commandCooldown.delete(userId);
     }
   }
-}, 30000);
+}, 30000).unref?.();

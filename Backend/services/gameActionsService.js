@@ -16,11 +16,10 @@
 // local, resolviendo placeholders y repitiendo la llamada según el combo.
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { GAME_PRESETS } from './gamePresets.js';
+import { dataFile } from '../config/paths.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FILE = path.join(__dirname, '../data/gameActions.json');
+const fileName = () => dataFile('gameActions.json');
 
 // Eventos del live que pueden disparar una acción de juego.
 export const GAME_EVENT_TYPES = [
@@ -130,8 +129,8 @@ function load() {
   if (cache) return cache;
 
   try {
-    if (fs.existsSync(FILE)) {
-      cache = normalizeConfig(JSON.parse(fs.readFileSync(FILE, 'utf8')));
+    if (fs.existsSync(fileName())) {
+      cache = normalizeConfig(JSON.parse(fs.readFileSync(fileName(), 'utf8')));
     } else {
       cache = normalizeConfig(DEFAULT_CONFIG);
       persist(cache);
@@ -145,9 +144,9 @@ function load() {
 
 function persist(config) {
   try {
-    const dir = path.dirname(FILE);
+    const dir = path.dirname(fileName());
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(FILE, JSON.stringify(config, null, 2), 'utf8');
+    fs.writeFileSync(fileName(), JSON.stringify(config, null, 2), 'utf8');
   } catch (err) {
     console.warn('No se pudo guardar gameActions.json:', err.message);
   }

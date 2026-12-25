@@ -59,6 +59,7 @@ export function startSession(username) {
   sessionData.timelineInterval = setInterval(() => {
     takeSnapshot();
   }, 10000);
+  sessionData.timelineInterval.unref?.();
 
   console.log(`📊 Stats session started for @${username}`);
 }

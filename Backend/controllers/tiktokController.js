@@ -1,6 +1,6 @@
 // controllers/tiktokController.js
 import {
-  TikTokLiveConnection,
+  createConnection,
   ControlEvent,
   WebcastEvent,
   refreshAvailableGifts,
@@ -139,7 +139,7 @@ export async function connectToTikTok(username, io, isReconnect = false) {
   lastIo = io;
 
   try {
-    const connection = new TikTokLiveConnection(username, {
+    const connection = createConnection(username, {
       enableExtendedGiftInfo: true,
       processInitialData: true,
       fetchRoomInfoOnConnect: true,

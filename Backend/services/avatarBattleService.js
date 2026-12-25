@@ -212,4 +212,4 @@ setInterval(() => {
   for (const [key, time] of lastStreak) {
     if (now - time > STREAK_TTL) lastStreak.delete(key);
   }
-}, 30_000);
+}, 30_000).unref?.();

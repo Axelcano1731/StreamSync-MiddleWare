@@ -14,11 +14,9 @@
 // PRECARGA. En cada evento solo emitimos un "trigger" ligero (texto ya resuelto +
 // la clave a usar); el overlay reproduce su media cacheada por clave.
 import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { dataFile } from '../config/paths.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FILE = path.join(__dirname, '../data/entrances.json');
+const fileName = () => dataFile('entrances.json');
 
 // Eventos que pueden disparar una entrada.
 export const ENTRANCE_EVENT_TYPES = ['memberJoin', 'subscribe'];
@@ -43,15 +41,15 @@ export function initEntrances(io) {
 
 function load() {
   try {
-    if (!fs.existsSync(FILE)) return {};
-    return JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    if (!fs.existsSync(fileName())) return {};
+    return JSON.parse(fs.readFileSync(fileName(), 'utf8'));
   } catch {
     return {};
   }
 }
 
 function save(data) {
-  fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
+  fs.writeFileSync(fileName(), JSON.stringify(data, null, 2));
 }
 
 function broadcastConfig(all) {

@@ -1,22 +1,20 @@
 // services/stickerSoundService.js
 import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { dataFile } from '../config/paths.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const SOUNDS_FILE = path.join(__dirname, '../data/stickerSounds.json');
+const soundsFile = () => dataFile('stickerSounds.json');
 
 function load() {
   try {
-    if (!fs.existsSync(SOUNDS_FILE)) return {};
-    return JSON.parse(fs.readFileSync(SOUNDS_FILE, 'utf8'));
+    if (!fs.existsSync(soundsFile())) return {};
+    return JSON.parse(fs.readFileSync(soundsFile(), 'utf8'));
   } catch {
     return {};
   }
 }
 
 function save(data) {
-  fs.writeFileSync(SOUNDS_FILE, JSON.stringify(data, null, 2));
+  fs.writeFileSync(soundsFile(), JSON.stringify(data, null, 2));
 }
 
 export function getStickerSounds() {

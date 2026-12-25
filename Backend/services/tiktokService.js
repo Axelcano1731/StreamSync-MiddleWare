@@ -4,6 +4,18 @@ let connection = null; // Guarda la conexión actual a TikTok
 let currentUsername = null; // Guarda el usuario actual conectado
 let giftMap = new Map(); // Mapa de gifts disponibles para acceder a sus datos
 
+// Fábrica de conexiones. En la app es la conexión real de tiktok-live-connector;
+// las pruebas la cambian por una conexión simulada para no depender de un LIVE.
+let connectionFactory = (username, options) => new TikTokLiveConnection(username, options);
+
+function createConnection(username, options) {
+  return connectionFactory(username, options);
+}
+
+function setConnectionFactory(factory) {
+  connectionFactory = factory || ((username, options) => new TikTokLiveConnection(username, options));
+}
+
 // ======================
 // Refrescar lista de gifts disponibles
 // ======================
@@ -66,6 +78,8 @@ function disconnectConnection() {
 
 // Exporta todo para usar en otros archivos
 export {
+  createConnection,
+  setConnectionFactory,
   refreshAvailableGifts,
   getConnection,
   getGiftMap,

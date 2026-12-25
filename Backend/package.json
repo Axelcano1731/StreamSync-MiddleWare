@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "start": "node Server.js",
-    "dev": "nodemon Server.js"
+    "dev": "nodemon Server.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "medir": "node scripts/medir-eventos.mjs"
   },
   "keywords": [],
   "author": "",

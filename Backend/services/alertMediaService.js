@@ -8,11 +8,9 @@
 // overlay la PRECARGA. Cuando ocurre un evento solo emitimos un "trigger" ligero
 // con el texto ya resuelto; el overlay usa su media cacheada por tipo.
 import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { dataFile } from '../config/paths.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FILE = path.join(__dirname, '../data/alertMedia.json');
+const fileName = () => dataFile('alertMedia.json');
 
 export const ALERT_EVENT_TYPES = ['gift', 'follow', 'share', 'like', 'subscribe', 'memberJoin'];
 
@@ -52,15 +50,15 @@ export function initAlertMedia(io) {
 
 function load() {
   try {
-    if (!fs.existsSync(FILE)) return {};
-    return JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    if (!fs.existsSync(fileName())) return {};
+    return JSON.parse(fs.readFileSync(fileName(), 'utf8'));
   } catch {
     return {};
   }
 }
 
 function save(data) {
-  fs.writeFileSync(FILE, JSON.stringify(data, null, 2));
+  fs.writeFileSync(fileName(), JSON.stringify(data, null, 2));
 }
 
 function broadcastConfig(all) {
