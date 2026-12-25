@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import socket from "../services/socketService";
+import { mediaSrc } from "../services/backend";
 
 const params = new URLSearchParams(window.location.search);
 const backendPort = params.get("backendPort") || "3000";
@@ -435,7 +436,7 @@ function EntryButton({ entry, icon, label, sub, selected, on, onClick, onDelete 
       }}
     >
       <div style={{ width: 40, height: 40, borderRadius: 10, display: "grid", placeItems: "center", background: "var(--bg-input)", overflow: "hidden", flexShrink: 0 }}>
-        {e.avatar ? <img src={e.avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 20 }}>{icon}</span>}
+        {e.avatar ? <img src={mediaSrc(e.avatar)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 20 }}>{icon}</span>}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 700, fontSize: "0.88em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</div>
@@ -454,7 +455,9 @@ function EntryButton({ entry, icon, label, sub, selected, on, onClick, onDelete 
 }
 
 // Zona de carga para video o audio, con preview y botón de quitar.
-function UploadZone({ isVideo, label, accept, hint, preview, onFile, onClear }) {
+function UploadZone({ isVideo, label, accept, hint, preview: rawPreview, onFile, onClear }) {
+  // Los archivos guardados llegan como /media/...: se completan con el servidor.
+  const preview = mediaSrc(rawPreview);
   const inputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
 

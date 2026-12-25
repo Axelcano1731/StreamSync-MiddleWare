@@ -14,6 +14,11 @@ import ttsRoutes from './routes/ttsRoutes.js';
 import { processEvent } from './services/eventEngine.js';
 import { controlBattle } from './services/avatarBattleService.js';
 import { restoreSpotifySession } from './services/spotifyService.js';
+import { configurePaths } from './config/paths.js';
+import { mediaRoot } from './services/mediaStore.js';
+import { preloadAlertMedia } from './services/alertMediaService.js';
+import { preloadEntrances } from './services/entranceService.js';
+import { preloadStickerSounds } from './services/stickerSoundService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +64,10 @@ function createApp() {
   };
 
   app.use('/overlay', express.static(path.join(__dirname, 'overlay'), sinCache));
+  // Imágenes, videos y sonidos de alertas, entradas y stickers. El nombre de
+  // cada archivo es la huella de su contenido: si cambia, cambia la dirección,
+  // así que se pueden guardar en caché sin miedo a ver uno viejo.
+  app.use('/media', express.static(mediaRoot(), { maxAge: '365d', immutable: true, index: false }));
   app.use('/sounds', express.static(path.join(__dirname, 'sounds')));
   app.use('/games', express.static(path.join(__dirname, '..', 'games'), sinCache));
 
@@ -68,6 +77,18 @@ function createApp() {
   app.use('/api/entrances', entranceRoutes);
   app.use('/api/game-actions', gameActionsRoutes);
   app.use('/api/tts', ttsRoutes);
+
+  // Si algo falla al guardar, el panel recibe el motivo real en español (y no
+  // una página de error que no sabe mostrar).
+  // eslint-disable-next-line no-unused-vars
+  app.use('/api', (err, req, res, next) => {
+    const status = err.status || err.statusCode || 500;
+    const error = err.type === 'entity.too.large'
+      ? 'El archivo es demasiado grande (máximo 75 MB).'
+      : err.message || 'Error desconocido';
+    console.error(`❌ ${req.method} ${req.originalUrl}: ${error}`);
+    res.status(status).json({ error });
+  });
 
   // Rutas de prueba locales (simular eventos sin live). Desactivar en produccion.
   if (process.env.NODE_ENV !== 'production') {
@@ -128,10 +149,17 @@ function createApp() {
   return app;
 }
 
-export async function startBackendServer({ port = DEFAULT_PORT } = {}) {
+export async function startBackendServer({ port = DEFAULT_PORT, dataDir } = {}) {
   if (httpServer) {
     return { app: appInstance, server: httpServer, io: ioInstance, port };
   }
+
+  configurePaths({ dataDir });
+  // Ajustes con media en memoria (y migración del formato antiguo, si hace
+  // falta) ANTES de aceptar eventos: así el primer evento no espera.
+  preloadAlertMedia();
+  preloadEntrances();
+  preloadStickerSounds();
 
   appInstance = createApp();
   httpServer = http.createServer(appInstance);

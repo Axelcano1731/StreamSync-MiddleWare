@@ -1,16 +1,16 @@
 // services/alertMediaService.js
 //
 // Alertas visuales por evento (regalo, seguidor, compartir, like, suscripción,
-// unirse). Cada evento puede tener: imagen/GIF + sonido propios (data URL) +
-// texto (título/mensaje) + ajustes (duración, volumen, animación, cooldown).
+// unirse). Cada evento puede tener: imagen/GIF/video + sonido propios + texto
+// (título/mensaje) + ajustes (duración, volumen, animación, cooldown).
 //
-// Eficiencia: la media pesada (imagen/sonido en base64) vive en la config y el
-// overlay la PRECARGA. Cuando ocurre un evento solo emitimos un "trigger" ligero
-// con el texto ya resuelto; el overlay usa su media cacheada por tipo.
-import fs from 'fs';
-import { dataFile } from '../config/paths.js';
+// Los archivos viven aparte en <datos>/media/alertas/ y aquí solo se guarda su
+// dirección (/media/alertas/...). Los ajustes se leen una vez y quedan en
+// memoria; en cada evento solo emitimos un "trigger" ligero con el texto ya
+// resuelto y el overlay usa la media que ya precargó.
+import { createMediaJsonStore } from './mediaJsonStore.js';
 
-const fileName = () => dataFile('alertMedia.json');
+const store = createMediaJsonStore({ fileName: 'alertMedia.json', category: 'alertas' });
 
 export const ALERT_EVENT_TYPES = ['gift', 'follow', 'share', 'like', 'subscribe', 'memberJoin'];
 
@@ -48,17 +48,9 @@ export function initAlertMedia(io) {
   ioRef = io;
 }
 
-function load() {
-  try {
-    if (!fs.existsSync(fileName())) return {};
-    return JSON.parse(fs.readFileSync(fileName(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function save(data) {
-  fs.writeFileSync(fileName(), JSON.stringify(data, null, 2));
+// Lee (o migra) los ajustes al arrancar, para que el primer evento no espere.
+export function preloadAlertMedia() {
+  return store.all();
 }
 
 function broadcastConfig(all) {
@@ -68,12 +60,11 @@ function broadcastConfig(all) {
 }
 
 export function getAlertMedia() {
-  return load();
+  return store.all();
 }
 
 export function getAlertMediaFor(eventType) {
-  const all = load();
-  return all[eventType] || null;
+  return store.get(eventType);
 }
 
 function norm(s) {
@@ -101,31 +92,23 @@ function resolveKey(eventType, data, all) {
 
 // Crea/define la media de un evento (subida de imagen/sonido o set completo).
 export function setAlertMedia(eventType, config) {
-  const all = load();
-  all[eventType] = { ...(all[eventType] || {}), ...config };
-  save(all);
+  const all = store.merge(eventType, config);
   broadcastConfig(all);
   return all;
 }
 
 // Actualiza solo algunos campos (texto, volumen, duración, enabled, cooldown...).
 export function updateAlertMedia(eventType, partial) {
-  const all = load();
-  if (!all[eventType]) all[eventType] = {};
-  all[eventType] = { ...all[eventType], ...partial };
-  save(all);
+  const all = store.merge(eventType, partial);
   broadcastConfig(all);
   return all;
 }
 
 // Borra un campo (image/sound) o el evento completo si no se pasa field.
 export function deleteAlertMedia(eventType, field) {
-  const all = load();
-  if (!all[eventType]) return all;
-  if (field) delete all[eventType][field];
-  else delete all[eventType];
-  save(all);
-  broadcastConfig(all);
+  const exists = !!store.get(eventType);
+  const all = store.remove(eventType, field);
+  if (exists) broadcastConfig(all);
   return all;
 }
 
@@ -160,7 +143,7 @@ export function buildAlertTrigger(eventType, data = {}, media) {
 // Llamado por el eventEngine en cada evento. Decide si dispara una alerta visual.
 export function handleAlertEvent(eventType, data = {}) {
   if (!ioRef) return;
-  const all = load();
+  const all = store.all();
   const key = resolveKey(eventType, data, all);
   if (!key) return;
   const media = all[key];

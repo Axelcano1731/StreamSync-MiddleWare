@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import socket from "../services/socketService";
 import { StickerSoundsContext } from "./stickerSoundsStore";
+import { mediaSrc } from "../services/backend";
 
 export function StickerSoundsProvider({ children }) {
   const [chatStickers, setChatStickers] = useState([]); // [{ emoteId, image, count }]
@@ -104,7 +105,8 @@ export function StickerSoundsProvider({ children }) {
       lastPlayedRef.current[key] = now;
       lastAnyPlayedRef.current = now;
 
-      const audio = new Audio(soundData);
+      // soundData es la dirección del audio (/media/stickers/...).
+      const audio = new Audio(mediaSrc(soundData));
       audio.volume =
         typeof vol === "number" ? Math.min(1, Math.max(0, vol)) : 0.8;
       audio.play().catch(() => {});

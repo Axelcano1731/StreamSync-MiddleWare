@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import socket from "../services/socketService";
+import { mediaSrc } from "../services/backend";
 
 const params = new URLSearchParams(window.location.search);
 const backendPort = params.get("backendPort") || "3000";
@@ -277,7 +278,7 @@ export default function AlertsPanel() {
                   }}
                 >
                   <div style={{ width: 44, height: 44, borderRadius: 10, display: "grid", placeItems: "center", background: "var(--bg-input)", overflow: "hidden", flexShrink: 0 }}>
-                    {em.image ? <img src={em.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 22 }}>{t.icon}</span>}
+                    {em.image ? <img src={mediaSrc(em.image)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 22 }}>{t.icon}</span>}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: "0.9em" }}>{t.label}</div>
@@ -673,7 +674,9 @@ export default function AlertsPanel() {
 }
 
 // Zona de carga para imagen, video o audio, con preview y botón de quitar.
-function UploadZone({ isImage, isVideo, label, accept, hint, preview, onFile, onClear }) {
+function UploadZone({ isImage, isVideo, label, accept, hint, preview: rawPreview, onFile, onClear }) {
+  // Los archivos guardados llegan como /media/...: se completan con el servidor.
+  const preview = mediaSrc(rawPreview);
   const inputRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
 

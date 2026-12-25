@@ -1,6 +1,7 @@
 // components/StickerSoundsPanel.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useStickerSounds } from "../context/stickerSoundsStore";
+import { mediaSrc } from "../services/backend";
 
 const BACKEND_URL = "http://localhost:3000";
 
@@ -177,7 +178,7 @@ export default function StickerSoundsPanel() {
 
   const handlePreview = useCallback((config) => {
     if (!config?.soundData) return;
-    const audio = new Audio(config.soundData);
+    const audio = new Audio(mediaSrc(config.soundData));
     audio.volume = typeof config.volume === "number" ? config.volume : 0.8;
     audio.play().catch(() => {});
   }, []);

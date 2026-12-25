@@ -1,52 +1,37 @@
 // services/stickerSoundService.js
-import fs from 'fs';
-import { dataFile } from '../config/paths.js';
+//
+// Sonidos asignados a stickers del chat y a regalos. Cada audio vive aparte en
+// <datos>/media/stickers/ y aquí solo se guarda su dirección (campo soundData,
+// por ejemplo "/media/stickers/3fa9c0d1e2.mp3"). Los ajustes se leen una vez y
+// quedan en memoria: buscar el sonido de un sticker no toca el disco.
+import { createMediaJsonStore } from './mediaJsonStore.js';
 
-const soundsFile = () => dataFile('stickerSounds.json');
+const store = createMediaJsonStore({ fileName: 'stickerSounds.json', category: 'stickers' });
 
-function load() {
-  try {
-    if (!fs.existsSync(soundsFile())) return {};
-    return JSON.parse(fs.readFileSync(soundsFile(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function save(data) {
-  fs.writeFileSync(soundsFile(), JSON.stringify(data, null, 2));
+// Lee (o migra) los sonidos al arrancar, para que el primer sticker no espere.
+export function preloadStickerSounds() {
+  return store.all();
 }
 
 export function getStickerSounds() {
-  return load();
+  return store.all();
 }
 
 export function setStickerSound(giftName, config) {
-  const sounds = load();
-  sounds[giftName] = config;
-  save(sounds);
-  return sounds;
+  return store.put(giftName, config);
 }
 
 // Actualiza solo algunos campos (volumen, enabled, cooldownSec, label) sin
 // reenviar el audio. No crea el registro si no existe.
 export function updateStickerSound(giftName, partial) {
-  const sounds = load();
-  if (!sounds[giftName]) return sounds;
-  sounds[giftName] = { ...sounds[giftName], ...partial };
-  save(sounds);
-  return sounds;
+  return store.merge(giftName, partial, { create: false });
 }
 
 export function deleteStickerSound(giftName) {
-  const sounds = load();
-  delete sounds[giftName];
-  save(sounds);
-  return sounds;
+  return store.remove(giftName);
 }
 
 export function getStickerSoundForGift(giftName) {
   if (!giftName) return null;
-  const sounds = load();
-  return sounds[giftName] || null;
+  return store.get(giftName);
 }

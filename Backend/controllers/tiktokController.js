@@ -274,7 +274,9 @@ export async function connectToTikTok(username, io, isReconnect = false) {
         if (stickerSound && stickerSound.enabled !== false) {
           io.emit("stickerSound", {
             giftName: key,
+            // Dirección del audio (/media/stickers/...), ya no el archivo completo.
             soundData: stickerSound.soundData,
+            soundUrl: stickerSound.soundData,
             volume: stickerSound.volume,
             cooldownSec: stickerSound.cooldownSec ?? null,
             uniqueId: user,
@@ -418,7 +420,9 @@ export async function connectToTikTok(username, io, isReconnect = false) {
         if (stickerSound && stickerSound.enabled !== false) {
           io.emit("stickerSound", {
             giftName: name,
+            // Dirección del audio (/media/stickers/...), ya no el archivo completo.
             soundData: stickerSound.soundData,
+            soundUrl: stickerSound.soundData,
             volume: stickerSound.volume,
             cooldownSec: stickerSound.cooldownSec ?? null,
             uniqueId: userId,
@@ -471,7 +475,9 @@ export async function connectToTikTok(username, io, isReconnect = false) {
           if (stickerSound && stickerSound.enabled !== false) {
             io.emit("stickerSound", {
               giftName: eventData.emoteId,
+              // Dirección del audio (/media/stickers/...), ya no el archivo completo.
               soundData: stickerSound.soundData,
+              soundUrl: stickerSound.soundData,
               volume: stickerSound.volume,
               cooldownSec: stickerSound.cooldownSec ?? null,
               uniqueId: userId,

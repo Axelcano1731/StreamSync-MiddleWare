@@ -10,13 +10,13 @@
 //   "*subscriber"            -> entrada por defecto para cualquier suscriptor
 //   "*superfan"              -> entrada por defecto para cualquier superfan (Club de Fans)
 //
-// Eficiencia: el video/audio pesado (base64) vive en la config y el overlay lo
-// PRECARGA. En cada evento solo emitimos un "trigger" ligero (texto ya resuelto +
-// la clave a usar); el overlay reproduce su media cacheada por clave.
-import fs from 'fs';
-import { dataFile } from '../config/paths.js';
+// Los videos/sonidos viven aparte en <datos>/media/entradas/ y aquí solo se
+// guarda su dirección. Los ajustes se leen una vez y quedan en memoria; en cada
+// evento solo emitimos un "trigger" ligero (texto ya resuelto + la clave a usar)
+// y el overlay reproduce la media que ya precargó.
+import { createMediaJsonStore } from './mediaJsonStore.js';
 
-const fileName = () => dataFile('entrances.json');
+const store = createMediaJsonStore({ fileName: 'entrances.json', category: 'entradas' });
 
 // Eventos que pueden disparar una entrada.
 export const ENTRANCE_EVENT_TYPES = ['memberJoin', 'subscribe'];
@@ -39,17 +39,9 @@ export function initEntrances(io) {
   ioRef = io;
 }
 
-function load() {
-  try {
-    if (!fs.existsSync(fileName())) return {};
-    return JSON.parse(fs.readFileSync(fileName(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function save(data) {
-  fs.writeFileSync(fileName(), JSON.stringify(data, null, 2));
+// Lee (o migra) las entradas al arrancar, para que el primer evento no espere.
+export function preloadEntrances() {
+  return store.all();
 }
 
 function broadcastConfig(all) {
@@ -73,12 +65,11 @@ function hasContent(m) {
 }
 
 export function getEntrances() {
-  return load();
+  return store.all();
 }
 
 export function getEntranceFor(key) {
-  const all = load();
-  return all[key] || null;
+  return store.get(key);
 }
 
 // Resuelve la entrada a usar (sin filtrar por trigger): primero el usuario
@@ -115,31 +106,23 @@ function shouldFire(eventType, media, prevSeen, now) {
 
 // Crea/define la entrada de una clave (subida de video/sonido o set completo).
 export function setEntrance(key, config) {
-  const all = load();
-  all[key] = { ...(all[key] || {}), ...config };
-  save(all);
+  const all = store.merge(key, config);
   broadcastConfig(all);
   return all;
 }
 
 // Actualiza solo algunos campos.
 export function updateEntrance(key, partial) {
-  const all = load();
-  if (!all[key]) all[key] = {};
-  all[key] = { ...all[key], ...partial };
-  save(all);
+  const all = store.merge(key, partial);
   broadcastConfig(all);
   return all;
 }
 
 // Borra un campo (video/sound) o la entrada completa si no se pasa field.
 export function deleteEntrance(key, field) {
-  const all = load();
-  if (!all[key]) return all;
-  if (field) delete all[key][field];
-  else delete all[key];
-  save(all);
-  broadcastConfig(all);
+  const exists = !!store.get(key);
+  const all = store.remove(key, field);
+  if (exists) broadcastConfig(all);
   return all;
 }
 
@@ -174,7 +157,7 @@ export function buildEntranceTrigger(key, data = {}, media = {}) {
 export function handleEntranceEvent(eventType, data = {}) {
   if (!ioRef) return;
 
-  const all = load();
+  const all = store.all();
   const resolved = resolveEntry(eventType, data, all);
   if (!resolved) return;
   const { key, media } = resolved;
