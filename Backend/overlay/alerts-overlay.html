@@ -88,6 +88,8 @@
     let mediaByType = {};       // cache de la config (image/sound por tipo)
     let queue = [];
     let busy = false;
+    let paused = false;       // «pausar alertas»: las que llegan esperan
+    let skipCurrent = null;   // «saltar alerta»: termina la que se ve
 
     function setConfig(all) { mediaByType = all || {}; }
 
@@ -100,7 +102,7 @@
     }
 
     function next() {
-      if (queue.length === 0) { busy = false; return; }
+      if (paused || queue.length === 0) { busy = false; return; }
       busy = true;
       show(queue.shift());
     }
@@ -154,19 +156,26 @@
       stage.appendChild(el);
 
       // Sonido aparte (cacheado por tipo). Si el video ya trae audio, no subas uno.
+      let soundEl = null;
       if (media.sound) {
         try {
-          const audio = new Audio(media.sound);
-          audio.volume = Math.max(0, Math.min(1, vol));
-          audio.play().catch(() => {});
+          soundEl = new Audio(media.sound);
+          soundEl.volume = Math.max(0, Math.min(1, vol));
+          soundEl.play().catch(() => {});
         } catch {}
       }
 
       let done = false;
       const finish = () => {
         if (done) return; done = true;
+        skipCurrent = null;
         el.classList.add('anim-out');
         setTimeout(() => { el.remove(); next(); }, 450);
+      };
+
+      skipCurrent = () => {
+        try { if (videoEl) videoEl.pause(); if (soundEl) soundEl.pause(); } catch {}
+        finish();
       };
 
       if (videoEl && !media.loop) {
@@ -192,6 +201,16 @@
       socket.on('disconnect', () => { connEl.classList.remove('on'); connText.textContent = 'desconectado'; });
       socket.on('alertMediaConfig', setConfig);
       socket.on('alertMedia', enqueue);
+      // Botones del celular / Stream Deck: saltar la alerta y pausar/seguir.
+      socket.on('alertControl', (c) => {
+        if (!c) return;
+        if (c.accion === 'saltar' && skipCurrent) skipCurrent();
+        if (typeof c.pausadas === 'boolean') {
+          const was = paused;
+          paused = c.pausadas;
+          if (was && !paused && !busy) next();
+        }
+      });
     } else {
       connText.textContent = 'modo demo';
       connEl.classList.add('on');

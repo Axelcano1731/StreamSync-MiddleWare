@@ -28,6 +28,7 @@ let clock = () => Date.now();
 let folder = null; // carpeta del LIVE en curso
 let bucket = null; // minuto en curso
 let lastViewers = 0;
+let startedAt = null; // cuándo empezó el LIVE en curso (para el minuto de los momentos)
 let pending = []; // renglones de eventos aún sin escribir
 let flushTimer = null;
 let minuteTimer = null;
@@ -265,6 +266,38 @@ function record(type, data) {
 
 // Mensajes que todavía no sabemos interpretar (por ejemplo "superFan", que
 // podría ser la suscripción): se guardan tal cual para revisarlos.
+// Momento marcado con un botón (celular o Stream Deck). En un LIVE queda en
+// eventos.csv (tipo «momento») y en momentos.csv con el minuto del LIVE. Sin
+// LIVE de TikTok (por ejemplo, solo en Twitch) queda en
+// lives/momentos-sin-live.csv. Nunca lanza: si no se puede guardar, avisa.
+const MOMENT_COLUMNS = ['hora', 'minuto del LIVE', 'nota'];
+export function recordMoment(nota = '') {
+  const now = clock();
+  const text = String(nota || '').slice(0, 200);
+  if (folder) {
+    const minuto = startedAt ? Math.max(0, Math.floor((now - startedAt) / 60_000)) : null;
+    pending.push(row([secondText(now), 'momento', '', text || `minuto ${minuto} del LIVE`, minuto, null]));
+    flushLiveRecord();
+    try {
+      ensureFile('momentos.csv', MOMENT_COLUMNS);
+    } catch (err) {
+      report(err);
+    }
+    append('momentos.csv', row([secondText(now), minuto, text]));
+    return { minuto, enLive: true };
+  }
+  try {
+    const base = getLivesDir();
+    fs.mkdirSync(base, { recursive: true });
+    const file = path.join(base, 'momentos-sin-live.csv');
+    if (!fs.existsSync(file)) fs.writeFileSync(file, BOM + row(MOMENT_COLUMNS));
+    fs.appendFileSync(file, row([secondText(now), null, text]));
+  } catch (err) {
+    report(err);
+  }
+  return { minuto: null, enLive: false };
+}
+
 export function recordRaw(tipo, data) {
   if (!folder) return;
   let detail = '';
@@ -296,8 +329,10 @@ registerSessionPart('liveRecorder', {
     closeBucket();
     folder = null;
     lastViewers = 0;
+    startedAt = null;
   },
-  begin({ username }) {
+  begin({ username, startedAt: liveStart }) {
+    startedAt = Number(liveStart) || startedAt || clock();
     try {
       if (!folder) {
         const base = getLivesDir();

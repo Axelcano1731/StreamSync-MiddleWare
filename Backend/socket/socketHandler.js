@@ -31,6 +31,7 @@ import { canCommand, NO_PERMISSION } from '../services/access.js';
 import { getLivesDir } from '../services/liveRecorder.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
+import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState } from '../services/remoteButtons.js';
 
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
 // consultas que no cambian nada.
@@ -61,6 +62,7 @@ export default function socketHandler(io) {
   initAlertMedia(io);
   initEntrances(io);
   initGameActions(io);
+  initRemoteButtons(io);
   loadConfig();
   startSpotifyBroadcast();
 
@@ -93,6 +95,8 @@ export default function socketHandler(io) {
   io.of('/overlay').on('connection', (socket) => {
     console.log('Overlay client connected:', socket.id);
     socket.emit('config', getConfig());
+    // ¿Alertas en pausa? (botón del celular / Stream Deck)
+    socket.emit('alertControl', getAlertControlState());
 
     socket.on('disconnect', () => {
       console.log('Overlay client disconnected:', socket.id);
@@ -144,6 +148,7 @@ export default function socketHandler(io) {
     socket.emit('avisos', getNotices().filter((n) => Date.now() - n.at < 30 * 60 * 1000));
     socket.emit('minecraftStatus', getMinecraftStatus());
     socket.emit('stickerLibrary', { nuevosSinSonido: countNewWithoutSound() });
+    socket.emit('alertControl', getAlertControlState());
     // Estado actual de la conexión (si el panel se abre con el LIVE ya
     // conectado o esperando, lo ve al instante).
     socket.emit('status', getConnectionStatus());
@@ -242,6 +247,19 @@ export default function socketHandler(io) {
       const { kind, ...options } = payload && typeof payload === 'object' ? payload : { kind: payload };
       const result = simulate(kind, io, options);
       if (callback) callback({ ok: true, ...result });
+    });
+
+    // Botones para el celular / Stream Deck: la clave y las direcciones. Solo
+    // el panel (no empieza con «get», así que pide la clave del panel).
+    on('verBotones', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      if (callback) callback({ ok: true, ...buttonsInfo(socket.handshake.headers.host) });
+    });
+
+    on('cambiarClaveBotones', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      changeButtonsKey();
+      if (callback) callback({ ok: true, ...buttonsInfo(socket.handshake.headers.host) });
     });
 
     on('stopSimulation', (arg1, arg2) => {

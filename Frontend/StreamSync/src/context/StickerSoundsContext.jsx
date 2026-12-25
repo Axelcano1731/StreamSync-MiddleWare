@@ -84,12 +84,22 @@ export function StickerSoundsProvider({ children }) {
       });
     };
 
-    const handleStickerSound = ({ giftName: key, soundData, volume: vol, cooldownSec: itemCd }) => {
+    const handleStickerSound = ({ giftName: key, soundData, volume: vol, cooldownSec: itemCd, manual }) => {
       setLastTriggered(key);
       setTimeout(() => setLastTriggered(null), 2000);
       if (!soundData) return;
 
       const now = Date.now();
+
+      // Pedido con un botón (celular / Stream Deck): suena siempre.
+      if (manual) {
+        lastPlayedRef.current[key] = now;
+        lastAnyPlayedRef.current = now;
+        const audio = new Audio(mediaSrc(soundData));
+        audio.volume = typeof vol === "number" ? Math.min(1, Math.max(0, vol)) : 0.8;
+        audio.play().catch(() => {});
+        return;
+      }
 
       // 1) Anti-ráfaga global (siempre): nunca dos sonidos casi a la vez. Esto
       // evita que un mensaje con muchos stickers distintos suene todo de golpe.

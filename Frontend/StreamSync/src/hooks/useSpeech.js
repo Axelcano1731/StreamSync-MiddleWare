@@ -22,6 +22,9 @@ export const useSpeech = () => {
   const queueRef = useRef([]);
   const isSpeakingRef = useRef(false);
   const audioRef = useRef(null);
+  // Sube cada vez que se corta la voz: si un audio que se estaba pidiendo
+  // llega después, ya no suena.
+  const genRef = useRef(0);
   // Refs espejo para leer el estado actual dentro de la cola sin recrear callbacks.
   const selectedVoiceRef = useRef(null);
   const enabledRef = useRef(true);
@@ -75,6 +78,7 @@ export const useSpeech = () => {
   }, []);
 
   const stopCurrent = useCallback(() => {
+    genRef.current++;
     const audio = audioRef.current;
     if (audio) {
       audio.onended = null;
@@ -96,6 +100,7 @@ export const useSpeech = () => {
     if (!next) return;
 
     isSpeakingRef.current = true;
+    const gen = genRef.current;
     try {
       const res = await fetch(`${BACKEND_URL}/api/tts/speak`, {
         method: "POST",
@@ -110,6 +115,7 @@ export const useSpeech = () => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const blob = await res.blob();
+      if (gen !== genRef.current) return; // se calló mientras llegaba el audio
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.volume = next.volume ?? 0.8;
@@ -125,6 +131,7 @@ export const useSpeech = () => {
       audio.onerror = done;
       await audio.play();
     } catch (err) {
+      if (gen !== genRef.current) return;
       console.error("[tts] Error reproduciendo:", err);
       isSpeakingRef.current = false;
       playNext(); // no quedarse atascado por un fallo puntual
@@ -150,6 +157,18 @@ export const useSpeech = () => {
     socket.on("tts", handleTTS);
     return () => socket.off("tts", handleTTS);
   }, [enqueue]);
+
+  // Botón del celular / Stream Deck: «callar la voz» (ahora y lo que faltaba).
+  useEffect(() => {
+    const handleControl = (orden) => {
+      if (orden?.accion === "callar") {
+        queueRef.current = [];
+        stopCurrent();
+      }
+    };
+    socket.on("controlVoz", handleControl);
+    return () => socket.off("controlVoz", handleControl);
+  }, [stopCurrent]);
 
   // Arrancar la cola en cuanto haya una voz seleccionada (p. ej. tras cargarlas).
   useEffect(() => {

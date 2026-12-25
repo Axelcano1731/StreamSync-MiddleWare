@@ -9,6 +9,7 @@ import socketHandler from './socket/socketHandler.js';
 import { startAutoConnect, disconnectFromTikTok } from './controllers/tiktokController.js';
 import spotifyRoutes from './routes/spotifyRoutes.js';
 import stickerSoundsRoutes from './routes/stickerSoundsRoutes.js';
+import controlRoutes from './routes/controlRoutes.js';
 import alertMediaRoutes from './routes/alertMediaRoutes.js';
 import entranceRoutes from './routes/entranceRoutes.js';
 import gameActionsRoutes from './routes/gameActionsRoutes.js';
@@ -120,6 +121,8 @@ function createApp({ testRoutes = false } = {}) {
   app.use('/api/entrances', entranceRoutes);
   app.use('/api/game-actions', gameActionsRoutes);
   app.use('/api/tts', ttsRoutes);
+  // Botones para el celular / Stream Deck (con su propia clave).
+  app.use('/control', controlRoutes);
 
   // Si algo falla al guardar, el panel recibe el motivo real en español (y no
   // una página de error que no sabe mostrar).

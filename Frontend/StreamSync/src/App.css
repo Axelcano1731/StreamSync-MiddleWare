@@ -2126,3 +2126,72 @@ button.alert-config-card {
   font-size: 0.8em;
   color: var(--text-secondary);
 }
+
+/* ═══════ BOTONES (STREAM DECK) ═══════ */
+.boton-estado {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(22, 214, 128, 0.12);
+  color: #16d680;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.boton-estado.pausa {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.boton-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.boton-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.boton-nombre {
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
+.boton-ayuda {
+  font-size: 0.75em;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.boton-url {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72em;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.boton-acciones {
+  display: flex;
+  gap: 6px;
+}
+
+.boton-acciones .btn,
+.boton-pie .btn {
+  width: auto;
+  white-space: nowrap;
+}
+
+.boton-subtitulo {
+  margin-top: 18px;
+}
+
+.boton-pie {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}

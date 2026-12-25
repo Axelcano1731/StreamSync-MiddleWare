@@ -108,6 +108,8 @@
     let configByKey = {};   // cache de la config (video/sound por clave)
     let queue = [];
     let busy = false;
+    let paused = false;       // «pausar alertas»: las que llegan esperan
+    let skipCurrent = null;   // «saltar alerta»: termina la que se ve
 
     function setConfig(all) { configByKey = all || {}; }
 
@@ -121,7 +123,7 @@
     }
 
     function next() {
-      if (queue.length === 0) { busy = false; return; }
+      if (paused || queue.length === 0) { busy = false; return; }
       busy = true;
       show(queue.shift());
     }
@@ -192,9 +194,15 @@
       let done = false;
       const finish = () => {
         if (done) return; done = true;
+        skipCurrent = null;
         try { if (audio) { audio.pause(); audio.currentTime = 0; } } catch {}
         el.classList.add('anim-out');
         setTimeout(() => { el.remove(); next(); }, 500);
+      };
+
+      skipCurrent = () => {
+        try { if (videoEl) videoEl.pause(); } catch {}
+        finish();
       };
 
       if (videoEl && !(t.loop ?? media.loop)) {
@@ -214,6 +222,16 @@
       socket.on('disconnect', () => { connEl.classList.remove('on'); connText.textContent = 'desconectado'; });
       socket.on('entranceConfig', setConfig);
       socket.on('entranceMedia', enqueue);
+      // Botones del celular / Stream Deck: saltar la alerta y pausar/seguir.
+      socket.on('alertControl', (c) => {
+        if (!c) return;
+        if (c.accion === 'saltar' && skipCurrent) skipCurrent();
+        if (typeof c.pausadas === 'boolean') {
+          const was = paused;
+          paused = c.pausadas;
+          if (was && !paused && !busy) next();
+        }
+      });
     } else {
       connText.textContent = 'modo demo';
       connEl.classList.add('on');
