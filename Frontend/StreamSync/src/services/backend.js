@@ -4,6 +4,8 @@
 // en la dirección del panel (?backendPort=...); si no viene, es el 3000.
 // Se usa 127.0.0.1 (y no "localhost") porque TikTok LIVE Studio conecta de
 // forma fiable por 127.0.0.1.
+import { avisar } from "./avisos";
+
 const params = new URLSearchParams(window.location.search);
 
 export const BACKEND_PORT = params.get("backendPort") || "3000";
@@ -26,18 +28,58 @@ function isBackendUrl(url) {
   }
 }
 
-// Todas las peticiones del panel al servidor llevan la clave (así no hay que
-// tocarlas una por una).
+// Peticiones que hacen algo pero no guardan ajustes (leer en voz alta,
+// probar un juego, controlar Spotify): no muestran «Guardado».
+const NOT_A_SAVE = [
+  (path) => path.startsWith("/api/tts/"),
+  (path) => path.startsWith("/api/spotify/"),
+  (path) => path.endsWith("/test"),
+  (path) => path.endsWith("/ping"),
+];
+
+async function errorMessage(res) {
+  try {
+    const data = await res.clone().json();
+    if (data?.error) return String(data.error);
+  } catch {
+    /* no era JSON */
+  }
+  return `No se pudo guardar (error ${res.status}).`;
+}
+
+// Todas las peticiones del panel al servidor pasan por aquí (así no hay que
+// tocarlas una por una):
+// - llevan la clave del panel;
+// - si cambian algo, se ve «Guardado» o el error real en pantalla.
 export function installBackendKey() {
-  if (!BACKEND_KEY || window.__streamsyncKey) return;
-  window.__streamsyncKey = true;
+  if (window.__streamsyncFetch) return;
+  window.__streamsyncFetch = true;
   const original = window.fetch.bind(window);
-  window.fetch = (input, init = {}) => {
+  window.fetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : input?.url;
     if (!isBackendUrl(url)) return original(input, init);
     const headers = new Headers(init.headers || (typeof input === "object" ? input.headers : undefined));
-    headers.set("X-StreamSync-Key", BACKEND_KEY);
-    return original(input, { ...init, headers });
+    if (BACKEND_KEY) headers.set("X-StreamSync-Key", BACKEND_KEY);
+    const method = String(init.method || (typeof input === "object" ? input.method : "") || "GET").toUpperCase();
+    const changes = !["GET", "HEAD", "OPTIONS"].includes(method);
+
+    let res;
+    try {
+      res = await original(input, { ...init, headers });
+    } catch (err) {
+      if (changes) avisar("No se pudo guardar: StreamSync no responde.", "error", "err:sin-respuesta");
+      throw err;
+    }
+    if (changes) {
+      const path = new URL(url, window.location.href).pathname;
+      if (!res.ok) {
+        const message = await errorMessage(res);
+        avisar(message, "error", `err:${message}`);
+      } else if (!NOT_A_SAVE.some((isNotSave) => isNotSave(path))) {
+        avisar("Guardado", "ok");
+      }
+    }
+    return res;
   };
 }
 

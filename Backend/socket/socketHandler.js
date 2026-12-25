@@ -32,6 +32,8 @@ import { canCommand, NO_PERMISSION } from '../services/access.js';
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
 // consultas que no cambian nada.
 const isReadOnly = (event) => /^get[A-Z]/.test(event);
+// Cambios de ajustes: al terminar bien, el panel ve «Guardado».
+const isSave = (event) => /^update[A-Z]/.test(event);
 
 function emitConfig(io, config) {
   io.emit('alertConfig', config);
@@ -119,6 +121,9 @@ export default function socketHandler(io) {
         }
         try {
           await handler(...args);
+          if (isSave(event)) {
+            socket.emit('aviso', { id: 'ok:Guardado', level: 'ok', message: 'Guardado', at: Date.now() });
+          }
         } catch (err) {
           const message = err?.message || String(err);
           console.error(`❌ ${event}: ${message}`);

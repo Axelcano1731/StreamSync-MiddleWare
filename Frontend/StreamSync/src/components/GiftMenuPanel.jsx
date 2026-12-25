@@ -351,8 +351,8 @@ export default function GiftMenuPanel() {
 
         <div className="minecraft-info-card" style={{ marginBottom: 16 }}>
           <div style={{ fontWeight: 700, marginBottom: 6 }}>🎬 URL para OBS (Browser Source)</div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input className="input-field" readOnly value={OVERLAY_URL} style={{ flex: 1 }} />
+          <div className="url-bar url-bar-plain">
+            <input className="input-field url-bar-text" readOnly value={OVERLAY_URL} />
             <button
               className="btn"
               onClick={() => {

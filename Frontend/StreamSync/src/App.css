@@ -1961,3 +1961,49 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--text-primary);
   border-color: var(--text-muted);
 }
+
+/* ═══════ Barra con la dirección de un overlay + Copiar / Preview ═══════ */
+/* Los botones no tapan la dirección (un .btn general usa width: 100%). */
+.url-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--bg-input);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.url-bar.url-bar-plain {
+  background: none;
+  padding: 0;
+  border: none;
+  gap: 8px;
+}
+
+.url-bar-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+code.url-bar-text {
+  color: var(--accent-secondary);
+  font-size: 0.78em;
+  word-break: break-all;
+  user-select: all;
+}
+
+.url-bar .btn {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 4px 10px;
+}
+
+/* ═══════ Tarjetas-botón (lista de eventos en «Alertas»…) ═══════ */
+/* Un <button> no hereda el color del texto: los nombres salían negros sobre
+   fondo oscuro. */
+button.alert-config-card {
+  color: var(--text-primary);
+  font: inherit;
+}

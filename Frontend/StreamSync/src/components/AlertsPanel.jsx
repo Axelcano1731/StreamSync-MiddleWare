@@ -226,14 +226,9 @@ export default function AlertsPanel() {
             </div>
           </div>
         </div>
-        <div
-          style={{
-            display: "flex", alignItems: "center", gap: 6,
-            background: "var(--bg-input)", padding: "8px 10px",
-            borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)",
-          }}
-        >
-          <code style={{ flex: 1, color: "var(--accent-secondary)", fontSize: "0.78em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {/* La dirección se ve entera; los botones van a su lado sin taparla. */}
+        <div className="url-bar">
+          <code className="url-bar-text">
             {ALERTS_OVERLAY_URL}
           </code>
           <button className="btn" style={{ padding: "4px 10px" }} onClick={copyUrl}>{copied ? "✓" : "📋 Copiar"}</button>

@@ -45,7 +45,7 @@ const DEFAULT_CONFIG = {
   alerts: {
     gift: {
       enabled: true,
-      sound: 'default_gift.mp3',
+      sound: null,
       volume: 0.8,
       duration: 5000,
       animation: 'slideIn',
@@ -57,7 +57,7 @@ const DEFAULT_CONFIG = {
     },
     follow: {
       enabled: true,
-      sound: 'default_follow.mp3',
+      sound: null,
       volume: 0.6,
       duration: 3000,
       animation: 'fadeIn',
@@ -68,7 +68,7 @@ const DEFAULT_CONFIG = {
     },
     share: {
       enabled: true,
-      sound: 'default_share.mp3',
+      sound: null,
       volume: 0.5,
       duration: 3000,
       animation: 'fadeIn',
@@ -313,6 +313,14 @@ function normalizeConfig(config) {
 
   if (!Array.isArray(normalized.webhooks?.items)) {
     normalized.webhooks.items = [];
+  }
+
+  // Los sonidos "default_*.mp3" nunca existieron (esas alertas no sonaban):
+  // se quita la referencia. Los sonidos elegidos por la persona no se tocan.
+  for (const alert of Object.values(normalized.alerts || {})) {
+    if (typeof alert?.sound === 'string' && /^default_[a-z]+\.mp3$/i.test(alert.sound)) {
+      alert.sound = null;
+    }
   }
 
   return normalized;

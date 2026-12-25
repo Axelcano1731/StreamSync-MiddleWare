@@ -14,12 +14,25 @@ export default function Avisos() {
   const [lista, setLista] = useState([]);
 
   useEffect(() => {
+    const timers = new Map();
     const agregar = (aviso) => {
       if (!aviso?.message) return;
-      const id = aviso.id || `${Date.now()}_${Math.random()}`;
-      setLista((prev) => (prev.some((a) => a.id === id) ? prev : [...prev, { ...aviso, id }].slice(-5)));
+      // Un mismo aviso repetido (por ejemplo «Guardado» al mover un control)
+      // se queda como uno solo y vuelve a contar su tiempo.
+      const id = aviso.level === "ok" ? `ok:${aviso.message}` : aviso.id || `${Date.now()}_${Math.random()}`;
+      setLista((prev) =>
+        prev.some((a) => a.id === id)
+          ? prev.map((a) => (a.id === id ? { ...aviso, id } : a))
+          : [...prev, { ...aviso, id }].slice(-5)
+      );
       const ms = DURACION_MS[aviso.level];
-      if (ms) setTimeout(() => setLista((prev) => prev.filter((a) => a.id !== id)), ms);
+      if (ms) {
+        clearTimeout(timers.get(id));
+        timers.set(id, setTimeout(() => {
+          timers.delete(id);
+          setLista((prev) => prev.filter((a) => a.id !== id));
+        }, ms));
+      }
     };
     const agregarVarios = (avisos) => Array.isArray(avisos) && avisos.forEach(agregar);
 
@@ -27,6 +40,7 @@ export default function Avisos() {
     socket.on("avisos", agregarVarios);
     const quitarLocal = onAviso(agregar);
     return () => {
+      timers.forEach(clearTimeout);
       socket.off("aviso", agregar);
       socket.off("avisos", agregarVarios);
       quitarLocal();

@@ -1,9 +1,9 @@
 // components/StickerSoundsPanel.jsx
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useStickerSounds } from "../context/stickerSoundsStore";
-import { mediaSrc } from "../services/backend";
-
-const BACKEND_URL = "http://localhost:3000";
+// Misma dirección y puerto que el resto de paneles (antes estaba fija en
+// http://localhost:3000).
+import { mediaSrc, BACKEND_URL } from "../services/backend";
 
 export default function StickerSoundsPanel() {
   // Estado compartido (vive en el provider, persiste entre pestañas y reproduce

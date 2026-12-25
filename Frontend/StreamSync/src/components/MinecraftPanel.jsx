@@ -823,8 +823,8 @@ export default function MinecraftPanel() {
             Añádelo como <b>Browser Source</b> para mostrar en pantalla los regalos
             y cuándo se disparan:
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input className="input-field" readOnly value={OVERLAY_URL} style={{ flex: 1 }} />
+          <div className="url-bar url-bar-plain">
+            <input className="input-field url-bar-text" readOnly value={OVERLAY_URL} />
             <button className="btn" onClick={copyOverlay}>📋 Copiar</button>
           </div>
         </div>
