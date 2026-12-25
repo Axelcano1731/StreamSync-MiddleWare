@@ -24,6 +24,7 @@ import KickPanel from "./components/KickPanel";
 import StickerSoundsPanel from "./components/StickerSoundsPanel";
 import SimulatorPanel from "./components/SimulatorPanel";
 import BotonesPanel from "./components/BotonesPanel";
+import MisAlertasPanel from "./components/MisAlertasPanel";
 import { StickerSoundsProvider } from "./context/StickerSoundsContext";
 import Avisos from "./components/Avisos";
 
@@ -31,6 +32,7 @@ const PAGE_TITLES = {
   dashboard: "Dashboard",
   simulator: "Simulador",
   botones: "Botones para el celular / Stream Deck",
+  misAlertas: "Mis alertas",
   kick: "Kick",
   chat: "Chat en Vivo",
   stickers: "Sonidos de Stickers",
@@ -157,6 +159,13 @@ function App() {
         return (
           <div className="main-content">
             <SimulatorPanel status={status} />
+          </div>
+        );
+
+      case "misAlertas":
+        return (
+          <div className="main-content">
+            <MisAlertasPanel />
           </div>
         );
 

@@ -32,6 +32,7 @@ import { getLivesDir } from '../services/liveRecorder.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
 import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState } from '../services/remoteButtons.js';
+import { initMyAlerts, importMyAlerts, getMyAlertsState, updateMyAlertsConfig, getMyAlertsConfig } from '../services/myAlerts.js';
 
 // Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
 // consultas que no cambian nada.
@@ -63,6 +64,7 @@ export default function socketHandler(io) {
   initEntrances(io);
   initGameActions(io);
   initRemoteButtons(io);
+  initMyAlerts(io);
   loadConfig();
   startSpotifyBroadcast();
 
@@ -149,6 +151,7 @@ export default function socketHandler(io) {
     socket.emit('minecraftStatus', getMinecraftStatus());
     socket.emit('stickerLibrary', { nuevosSinSonido: countNewWithoutSound() });
     socket.emit('alertControl', getAlertControlState());
+    socket.emit('misAlertasConfig', getMyAlertsConfig());
     // Estado actual de la conexión (si el panel se abre con el LIVE ya
     // conectado o esperando, lo ve al instante).
     socket.emit('status', getConnectionStatus());
@@ -260,6 +263,25 @@ export default function socketHandler(io) {
       const { callback } = resolveCallback(arg1, arg2);
       changeButtonsKey();
       if (callback) callback({ ok: true, ...buttonsInfo(socket.handshake.headers.host) });
+    });
+
+    // «Mis alertas»: ver, importar la carpeta y cambiar frases/volumen/encendido.
+    on('getMisAlertas', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      if (callback) callback(getMyAlertsState(socket.handshake.headers.host));
+    });
+
+    on('importarMisAlertas', async (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const carpeta = typeof payload === 'string' ? payload : payload?.carpeta;
+      const result = await importMyAlerts(carpeta);
+      if (callback) callback({ ok: true, ...result, ...getMyAlertsState(socket.handshake.headers.host) });
+    });
+
+    on('updateMisAlertas', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const config = updateMyAlertsConfig(payload || {});
+      if (callback) callback({ ok: true, config });
     });
 
     on('stopSimulation', (arg1, arg2) => {

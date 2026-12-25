@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { key: "kick", icon: "🟢", label: "Kick" },
   { key: "chat", icon: "💬", label: "Chat" },
   { key: "stickers", icon: "🔊", label: "Sticker Sounds" },
+  { key: "misAlertas", icon: "🎬", label: "Mis alertas (mi personaje)" },
   { key: "alerts", icon: "🔔", label: "Alertas" },
   { key: "entrances", icon: "👑", label: "Entradas de Superfans" },
   { key: "events", icon: "📋", label: "Eventos" },

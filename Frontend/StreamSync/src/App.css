@@ -2195,3 +2195,47 @@ button.alert-config-card {
   gap: 10px;
   margin-top: 16px;
 }
+
+/* ═══════ MIS ALERTAS ═══════ */
+.mis-importar {
+  max-width: 640px;
+}
+
+.mis-importar .btn {
+  width: auto;
+  align-self: flex-start;
+}
+
+.mis-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mis-tipo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.mis-tipo .btn {
+  width: auto;
+  padding: 4px 10px;
+}
+
+.mis-frases {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mis-frase {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

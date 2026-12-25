@@ -10,6 +10,7 @@ import { startAutoConnect, disconnectFromTikTok } from './controllers/tiktokCont
 import spotifyRoutes from './routes/spotifyRoutes.js';
 import stickerSoundsRoutes from './routes/stickerSoundsRoutes.js';
 import controlRoutes from './routes/controlRoutes.js';
+import { getMyAlertsDir, textosScript, pageHtml } from './services/myAlerts.js';
 import alertMediaRoutes from './routes/alertMediaRoutes.js';
 import entranceRoutes from './routes/entranceRoutes.js';
 import gameActionsRoutes from './routes/gameActionsRoutes.js';
@@ -114,6 +115,27 @@ function createApp({ testRoutes = false } = {}) {
   app.use('/media', express.static(mediaRoot(), { maxAge: '365d', immutable: true, index: false }));
   app.use('/sounds', express.static(path.join(__dirname, 'sounds')));
   app.use('/games', express.static(path.join(__dirname, '..', 'games'), sinCache));
+
+  // «Mis alertas»: tu página de alertas, servida tal cual desde
+  // <datos>/mis-alertas/. textos.js sale de los ajustes del panel y cada
+  // página lleva el script de StreamSync (ver services/myAlerts.js).
+  app.use('/mis-alertas/_streamsync', express.static(path.join(__dirname, 'overlay', 'mis-alertas'), sinCache));
+  app.get('/mis-alertas/textos.js', (_req, res) => {
+    sinCache.setHeaders(res);
+    res.type('application/javascript; charset=utf-8').send(textosScript());
+  });
+  app.get('/mis-alertas/:pagina', (req, res, next) => {
+    if (!/\.html?$/i.test(req.params.pagina)) return next();
+    const html = pageHtml(req.params.pagina);
+    sinCache.setHeaders(res);
+    if (html == null) {
+      res.status(404).type('text/plain; charset=utf-8')
+        .send('Todavía no hay alertas aquí. En StreamSync, abre «Mis alertas» e importa la carpeta de tu página.');
+      return;
+    }
+    res.type('text/html; charset=utf-8').send(html);
+  });
+  app.use('/mis-alertas', (req, res, next) => express.static(getMyAlertsDir(), { ...sinCache, index: false })(req, res, next));
 
   app.use('/api/spotify', spotifyRoutes);
   app.use('/api/sticker-sounds', stickerSoundsRoutes);
