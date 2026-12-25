@@ -193,6 +193,40 @@ test('la página de alertas como archivo local de Streamlabs/OBS (http://absolut
   }
 });
 
+test('una página abierta como archivo con origen file:// escucha igual que "null", pero no manda', async () => {
+  // Electron y algunos navegadores mandan Origin: file:// (sin nada después).
+  const access = await import('../services/access.js');
+  for (const origin of ['null', 'file://', 'FILE://', 'file:///', 'http://absolute', 'http://absolute/']) {
+    assert.equal(access.isLocalFileOrigin(origin), true, origin);
+    assert.equal(access.canListen(origin), true, origin);
+  }
+  for (const origin of ['file:', 'file:/', 'nullx', 'https://ataque.example']) {
+    assert.equal(access.isLocalFileOrigin(origin), false, origin);
+  }
+  // Por HTTP: puede leer, no cambiar.
+  const read = await request('/api/sticker-sounds', { headers: { Origin: 'file://' } });
+  assert.equal(read.status, 200);
+  const write = await request('/api/sticker-sounds', {
+    method: 'POST',
+    headers: { ...json, Origin: 'file://' },
+    body: { giftName: 'Rose', soundData: 'data:audio/mpeg;base64,AAAA' },
+  });
+  assert.equal(write.status, 403);
+  // Por Socket.IO: recibe las alertas, pero no cambia ajustes.
+  const page = await connectSocket(base, { origin: 'file://' });
+  const commander = await connectSocket(base, { auth: { key: KEY } });
+  try {
+    const denied = await page.emitWithAck('updateTikTokSettings', { autoConnect: false });
+    assert.equal(denied.ok, false);
+    commander.emit('previewAlertMedia', { type: 'follow' });
+    await sleep(80);
+    assert.ok(page.got('alertMedia').length >= 1, 'recibió alertMedia');
+  } finally {
+    page.close();
+    commander.close();
+  }
+});
+
 test('la ruta de Java solo puede ser java.exe (no cualquier programa)', async () => {
   const commander = await connectSocket(base, { auth: { key: KEY } });
   try {
