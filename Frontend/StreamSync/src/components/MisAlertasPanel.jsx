@@ -111,10 +111,9 @@ export default function MisAlertasPanel() {
   }, []);
 
   const control = useCallback((accion) => {
+    // El aviso en pantalla lo manda StreamSync (el mismo que con los botones).
     socket.emit("controlAlertas", { accion }, (res) => {
-      if (!res?.ok) return;
-      setPausadas(res.pausadas);
-      avisar(res.mensaje, "info", "alertas-control");
+      if (res?.ok) setPausadas(res.pausadas);
     });
   }, []);
 
