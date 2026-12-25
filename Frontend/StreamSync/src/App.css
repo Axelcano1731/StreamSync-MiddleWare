@@ -2856,3 +2856,70 @@ button.alert-config-card {
   background: var(--viz-1);
   transition: width 0.3s;
 }
+
+/* ---------- Chat unido (4.1) ---------- */
+.chat-twitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.chat-twitch-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.chat-twitch-campo input {
+  width: 220px;
+}
+
+.chat-twitch-estado {
+  padding-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.chat-filtros {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.chat-plataforma {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.chat-plataforma-tiktok {
+  background: var(--color-red-soft);
+  color: #ff4d85;
+}
+
+.chat-plataforma-twitch {
+  background: rgba(145, 70, 255, 0.2);
+  color: #b18cff;
+}
+
+.chat-plataforma-kick {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.chat-color {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.chat-accion {
+  font-style: italic;
+}

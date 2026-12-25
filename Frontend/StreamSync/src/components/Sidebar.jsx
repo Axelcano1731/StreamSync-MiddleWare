@@ -8,7 +8,7 @@ const NAV_ITEMS = [
   { key: "simulator", icon: "🧪", label: "Simulador" },
   { key: "botones", icon: "📱", label: "Botones (Stream Deck)" },
   { key: "kick", icon: "🟢", label: "Kick" },
-  { key: "chat", icon: "💬", label: "Chat" },
+  { key: "chat", icon: "💬", label: "Chat unido" },
   { key: "stickers", icon: "🔊", label: "Sticker Sounds" },
   { key: "misAlertas", icon: "🎬", label: "Mis alertas (mi personaje)" },
   { key: "alerts", icon: "🔔", label: "Alertas" },

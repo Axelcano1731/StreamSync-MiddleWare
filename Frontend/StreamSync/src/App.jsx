@@ -38,7 +38,7 @@ const PAGE_TITLES = {
   botones: "Botones para el celular / Stream Deck",
   misAlertas: "Mis alertas",
   kick: "Kick",
-  chat: "Chat en Vivo",
+  chat: "Chat unido",
   stickers: "Sonidos de Stickers",
   alerts: "Alertas",
   entrances: "Entradas de Superfans",
@@ -130,10 +130,10 @@ function App() {
         );
 
       case "chat":
-        if (!isLiveConnected) return renderConnectGate();
+        // El chat unido también muestra Twitch aunque TikTok no esté conectado.
         return (
           <div className="main-content">
-            <ChatPanel events={events} />
+            <ChatPanel events={events} tiktokConectado={isLiveConnected} />
           </div>
         );
 

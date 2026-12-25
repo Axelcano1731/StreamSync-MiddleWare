@@ -33,6 +33,7 @@ import { getLivesDir } from '../services/liveRecorder.js';
 import { listLives, getLive, updateLiveNote, exportLivesCsv } from '../services/misLives.js';
 import { getMomentos, exportMomentosCsv } from '../services/mejoresMomentos.js';
 import { setRecordingsFolder } from '../services/grabaciones.js';
+import { getChatUnido, updateChatUnido } from '../services/chatUnido.js';
 import { recortar, recortarTodos, listRecortes, cancelarRecorte, getAjustesRecorte, updateAjustesRecorte, fotograma } from '../services/recortes.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
@@ -542,6 +543,18 @@ export default function socketHandler(io) {
     on('verFotograma', async (arg1, arg2) => {
       const { callback } = resolveCallback(arg1, arg2);
       const result = await fotograma();
+      if (callback) callback(result);
+    });
+
+    // «Chat unido»: el canal de Twitch que el panel lee (solo lectura).
+    on('verChatUnido', (arg1, arg2) => {
+      const { callback } = resolveCallback(arg1, arg2);
+      if (callback) callback({ ok: true, ...getChatUnido() });
+    });
+
+    on('updateChatUnido', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = updateChatUnido(payload || {});
       if (callback) callback(result);
     });
 
