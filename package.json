@@ -11,9 +11,9 @@
     "release:desktop": "npm run build --prefix Frontend/StreamSync && npm run release:win --prefix Electron"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "8.2.2"
   },
   "dependencies": {
-    "an-array-of-spanish-words": "^2.0.0"
+    "an-array-of-spanish-words": "2.0.0"
   }
 }

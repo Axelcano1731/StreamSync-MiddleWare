@@ -7,7 +7,7 @@
  *
  * 1. Creates a clean staging directory (.build-staging/Backend)
  * 2. Copies ONLY the necessary Backend source files
- * 3. Runs `npm install --omit=dev` for minimal production dependencies
+ * 3. Runs `npm ci --omit=dev`: exactly the versions in Backend/package-lock.json
  *
  * Result: ~30 MB instead of ~500 MB+
  */
@@ -85,7 +85,7 @@ console.log(`   ✅ ${copiedFiles} archivos/directorios copiados`);
 
 // 3. Install production-only dependencies
 console.log('   📦 Instalando dependencias de producción...');
-execSync('npm install --omit=dev --ignore-scripts', {
+execSync('npm ci --omit=dev --ignore-scripts', {
   cwd: STAGING,
   stdio: 'inherit',
   env: { ...process.env, NODE_ENV: 'production' },
