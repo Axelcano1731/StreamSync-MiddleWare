@@ -1,5 +1,6 @@
-const { app, BrowserWindow, dialog, session } = require('electron');
+const { app, BrowserWindow, dialog, session, ipcMain } = require('electron');
 const path = require('path');
+const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 
 let mainWindow = null;
@@ -8,6 +9,11 @@ let backendModule = null;
 let updateInterval = null;
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
+
+// Clave para mandar órdenes al servidor. Se crea nueva cada vez que se abre la
+// app y solo la recibe el panel: una página o programa sin ella puede ver
+// (overlays), pero no cambiar nada. No se guarda en ningún lado.
+const controlKey = crypto.randomBytes(24).toString('hex');
 
 function getResourcePath(...segments) {
   if (app.isPackaged) {
@@ -33,6 +39,10 @@ async function startBackend() {
     dataDir: getDataDir(),
     // Donde las versiones 1.0.x guardaban los datos (dentro del programa).
     legacyDirs: [getResourcePath('Backend', 'data')],
+    controlKey,
+    // Rutas /test/... y el panel de desarrollo (Vite): solo sin instalar.
+    testRoutes: !app.isPackaged,
+    trustDevOrigins: !app.isPackaged,
   });
 }
 
@@ -60,6 +70,7 @@ async function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js'),
     },
   });
 
@@ -85,11 +96,11 @@ async function createWindow() {
   const actualPort = backendController?.port || 3000;
 
   if (isDev) {
-    await mainWindow.loadURL(`http://localhost:5173?backendPort=${actualPort}`);
+    await mainWindow.loadURL(`http://localhost:5173?backendPort=${actualPort}&key=${controlKey}`);
     mainWindow.webContents.openDevTools({ mode: 'detach' });
   } else {
     await mainWindow.loadFile(getResourcePath('frontend-dist', 'index.html'), {
-      query: { backendPort: actualPort.toString() }
+      query: { backendPort: actualPort.toString(), key: controlKey }
     });
   }
 }
@@ -193,6 +204,17 @@ async function initializeApp() {
     app.quit();
   }
 }
+
+// Elegir el programa de Java con la ventana de Windows (antes se escribía la
+// ruta a mano y el servidor ejecutaba lo que llegara).
+ipcMain.handle('elegir-java', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Elige el programa de Java (java.exe)',
+    properties: ['openFile'],
+    filters: [{ name: 'Java (java.exe, javaw.exe)', extensions: ['exe'] }],
+  });
+  return result.canceled ? null : result.filePaths[0] || null;
+});
 
 app.whenReady().then(initializeApp);
 

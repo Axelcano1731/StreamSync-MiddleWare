@@ -415,14 +415,31 @@ export default function MinecraftPanel() {
 
             <div className="input-group" style={{ marginBottom: 0 }}>
               <label>Ruta de Java</label>
-              <input
-                className="input-field"
-                value={config.javaPath || ""}
-                onChange={(e) =>
-                  setConfig((prev) => ({ ...prev, javaPath: e.target.value }))
-                }
-                placeholder="java"
-              />
+              {/* En la app de escritorio Java se elige con la ventana de
+                  Windows; el servidor solo acepta el programa java.exe. */}
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  className="input-field"
+                  value={config.javaPath || ""}
+                  readOnly={Boolean(window.streamsync?.elegirJava)}
+                  onChange={(e) =>
+                    setConfig((prev) => ({ ...prev, javaPath: e.target.value }))
+                  }
+                  placeholder="java"
+                />
+                {window.streamsync?.elegirJava && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={async () => {
+                      const chosen = await window.streamsync.elegirJava();
+                      if (chosen) setConfig((prev) => ({ ...prev, javaPath: chosen }));
+                    }}
+                  >
+                    Elegir…
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="input-group" style={{ marginBottom: 0 }}>

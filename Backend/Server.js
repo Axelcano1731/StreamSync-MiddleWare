@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'http';
+import net from 'net';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import path from 'path';
@@ -22,6 +23,18 @@ import { mediaRoot } from './services/mediaStore.js';
 import { preloadAlertMedia } from './services/alertMediaService.js';
 import { preloadEntrances } from './services/entranceService.js';
 import { preloadStickerSounds } from './services/stickerSoundService.js';
+import {
+  configureAccess,
+  setAccessPort,
+  isLoopbackAddress,
+  isAllowedHost,
+  canListen,
+  canCommand,
+  noteBlockedOrigin,
+  NO_PERMISSION,
+} from './services/access.js';
+
+const warnBlocked = (origin) => noteBlockedOrigin(origin, (message) => addNotice('warn', message));
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,25 +43,45 @@ const DEFAULT_PORT = Number(process.env.PORT || 3000);
 let appInstance = null;
 let ioInstance = null;
 let httpServer = null;
+let ipv6Forwarder = null;
 
-function isAllowedSocketOrigin(origin) {
-  if (!origin || origin === 'null' || origin.startsWith('file://')) {
-    return true;
-  }
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-  // Accept any localhost origin regardless of port
-  try {
-    const url = new URL(origin);
-    return url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  } catch {
-    return false;
+// Solo este equipo; leer cualquiera de este equipo; cambiar, con clave o
+// desde las páginas del propio servidor (ver services/access.js).
+function accessGuard(req, res, next) {
+  if (!isLoopbackAddress(req.socket.remoteAddress) || !isAllowedHost(req.headers.host)) {
+    res.status(403).type('text/plain; charset=utf-8')
+      .send('StreamSync solo responde en este equipo: usa http://localhost:3000 o http://127.0.0.1:3000.');
+    return;
   }
+  const origin = req.headers.origin;
+  if (origin && !canListen(origin)) {
+    warnBlocked(origin);
+    res.status(403).json({ error: 'Esta página no puede usar StreamSync.' });
+    return;
+  }
+  if (!SAFE_METHODS.has(req.method) && !canCommand({ origin, key: req.get('x-streamsync-key') })) {
+    res.status(403).json({ error: NO_PERMISSION });
+    return;
+  }
+  next();
 }
 
-function createApp() {
+// cors() limitado: solo páginas de este equipo (y el panel instalado, que se
+// abre desde un archivo y llega como "null").
+const corsOptions = {
+  origin(origin, callback) {
+    callback(null, canListen(origin));
+  },
+  allowedHeaders: ['Content-Type', 'X-StreamSync-Key'],
+};
+
+function createApp({ testRoutes = false } = {}) {
   const app = express();
 
-  app.use(cors());
+  app.use(accessGuard);
+  app.use(cors(corsOptions));
   // Límite amplio: sonidos/imágenes/videos de alertas y videos de entrada se
   // envían como data URL base64, que supera con facilidad el límite por defecto
   // de 100 KB. base64 infla el tamaño ~33%, y los videos de entrada suelen pesar
@@ -93,8 +126,9 @@ function createApp() {
     res.status(status).json({ error });
   });
 
-  // Rutas de prueba locales (simular eventos sin live). Desactivar en produccion.
-  if (process.env.NODE_ENV !== 'production') {
+  // Rutas de prueba locales (simular eventos sin live). Solo en desarrollo:
+  // la versión instalada no las tiene.
+  if (testRoutes) {
     app.get('/test/gift', (req, res) => {
       const diamonds = parseInt(req.query.d || '5', 10);
       const eventData = {
@@ -157,12 +191,18 @@ function createApp() {
 //   legacyDirs    carpetas extra donde buscar datos de versiones anteriores
 //   importLegacy  traer los datos anteriores la primera vez (por defecto sí,
 //                 salvo en pruebas, que usan STREAMSYNC_DATA_DIR)
+//   controlKey     clave para mandar órdenes (la crea la app al abrir)
+//   testRoutes     rutas /test/... (solo en desarrollo)
+//   trustDevOrigins  el panel de desarrollo (Vite, puerto 5173) puede mandar
 export async function startBackendServer({
   port = DEFAULT_PORT,
   dataDir,
   legacyDirs = [],
   importLegacy = !process.env.STREAMSYNC_DATA_DIR,
   autoConnect = true,
+  controlKey,
+  testRoutes = process.env.NODE_ENV !== 'production',
+  trustDevOrigins = process.env.NODE_ENV !== 'production',
 } = {}) {
   if (httpServer) {
     return { app: appInstance, server: httpServer, io: ioInstance, port };
@@ -183,18 +223,24 @@ export async function startBackendServer({
   preloadEntrances();
   preloadStickerSounds();
 
-  appInstance = createApp();
+  configureAccess({ controlKey, trustDevOrigins });
+  appInstance = createApp({ testRoutes });
   httpServer = http.createServer(appInstance);
 
   ioInstance = new Server(httpServer, {
+    // Solo este equipo y páginas de este equipo. Quién puede MANDAR se decide
+    // por conexión en socketHandler.
+    allowRequest(req, callback) {
+      const origin = req.headers.origin;
+      const ok = isLoopbackAddress(req.socket.remoteAddress)
+        && isAllowedHost(req.headers.host)
+        && (!origin || canListen(origin));
+      if (!ok && origin && !canListen(origin)) warnBlocked(origin);
+      callback(ok ? null : 'Solo para este equipo', ok);
+    },
     cors: {
       origin(origin, callback) {
-        if (isAllowedSocketOrigin(origin)) {
-          callback(null, true);
-          return;
-        }
-
-        callback(new Error(`Origin no permitido: ${origin}`));
+        callback(null, canListen(origin));
       },
       methods: ['GET', 'POST'],
     },
@@ -212,7 +258,7 @@ export async function startBackendServer({
       if (error.code === 'EADDRINUSE') {
         console.log(`⚠️ Puerto ${currentPort} en uso, probando ${currentPort + 1}...`);
         currentPort++;
-        httpServer.listen(currentPort);
+        httpServer.listen(currentPort, '127.0.0.1');
       } else {
         httpServer?.off('listening', onListening);
         reject(error);
@@ -226,8 +272,13 @@ export async function startBackendServer({
 
     httpServer.on('error', onError);
     httpServer.once('listening', onListening);
-    httpServer.listen(currentPort);
+    // Solo en este equipo (antes escuchaba en toda la red).
+    httpServer.listen(currentPort, '127.0.0.1');
   });
+
+  currentPort = httpServer.address().port;
+  setAccessPort(currentPort);
+  ipv6Forwarder = await startIpv6Forwarder(currentPort);
 
   console.log(`🚀 StreamSync Backend corriendo en http://localhost:${currentPort}`);
   console.log(`🎨 Overlay disponible en http://localhost:${currentPort}/overlay`);
@@ -239,10 +290,33 @@ export async function startBackendServer({
   return { app: appInstance, server: httpServer, io: ioInstance, port: currentPort };
 }
 
+// "localhost" también puede ser ::1 (IPv6). Para que siga respondiendo ahí,
+// sin abrirse a la red, se reenvía ::1 -> 127.0.0.1. Si el equipo no tiene
+// IPv6 no pasa nada: los navegadores prueban 127.0.0.1.
+function startIpv6Forwarder(port) {
+  return new Promise((resolve) => {
+    const forwarder = net.createServer((client) => {
+      const upstream = net.connect(port, '127.0.0.1');
+      client.pipe(upstream).pipe(client);
+      const close = () => {
+        client.destroy();
+        upstream.destroy();
+      };
+      client.on('error', close);
+      upstream.on('error', close);
+    });
+    forwarder.once('error', () => resolve(null));
+    forwarder.listen(port, '::1', () => resolve(forwarder));
+  });
+}
+
 export async function stopBackendServer() {
   if (!httpServer) {
     return;
   }
+
+  ipv6Forwarder?.close();
+  ipv6Forwarder = null;
 
   disconnectFromTikTok(); // también guarda el progreso del LIVE
 

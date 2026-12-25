@@ -14,6 +14,14 @@ import {
 
 const router = express.Router();
 
+// Lo que viene en la dirección (o de un error) se muestra como texto, nunca
+// como código de la página.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+}
+
 /**
  * GET /api/spotify/login?clientId=xxx
  * Generates Spotify OAuth URL with PKCE and redirects the user
@@ -47,7 +55,7 @@ router.get('/callback', async (req, res) => {
       <html><body style="background:#0f0f14;color:#fff;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;">
         <div style="text-align:center;">
           <h1>❌ Error</h1>
-          <p>${error}</p>
+          <p>${escapeHtml(error)}</p>
           <p>Puedes cerrar esta ventana.</p>
         </div>
       </body></html>
@@ -74,7 +82,7 @@ router.get('/callback', async (req, res) => {
       <html><body style="background:#0f0f14;color:#fff;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;">
         <div style="text-align:center;">
           <h1>❌ Error de conexión</h1>
-          <p style="color:rgba(255,255,255,0.6);">${err.message}</p>
+          <p style="color:rgba(255,255,255,0.6);">${escapeHtml(err.message)}</p>
         </div>
       </body></html>
     `);

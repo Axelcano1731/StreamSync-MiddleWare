@@ -616,7 +616,7 @@ export function startSpotifyBroadcast() {
     if (status.isConnected) {
       await broadcastNowPlaying();
     }
-  }, 5000);
+  }, 5000).unref?.(); // el servidor ya mantiene viva la app; esto no
 }
 
 // unref(): esta limpieza no debe mantener vivo el proceso por sí sola.

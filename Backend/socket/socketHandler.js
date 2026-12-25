@@ -19,6 +19,7 @@ import {
   sendMinecraftCommand,
   getMinecraftEmitter,
   getSuggestedMinecraftPaths,
+  checkJavaPath,
 } from '../services/minecraftServerService.js';
 import { initAvatarBattle, controlBattle } from '../services/avatarBattleService.js';
 import { initMinecraftActions } from '../services/minecraftActionsService.js';
@@ -26,6 +27,11 @@ import { initAlertMedia, emitAlertPreview } from '../services/alertMediaService.
 import { initEntrances, emitEntrancePreview } from '../services/entranceService.js';
 import { initGameActions } from '../services/gameActionsService.js';
 import { getNotices, onNotice } from '../config/storage.js';
+import { canCommand, NO_PERMISSION } from '../services/access.js';
+
+// Lo que puede pedir una conexión que solo escucha (overlays, Streamlabs...):
+// consultas que no cambian nada.
+const isReadOnly = (event) => /^get[A-Z]/.test(event);
 
 function emitConfig(io, config) {
   io.emit('alertConfig', config);
@@ -75,7 +81,7 @@ export default function socketHandler(io) {
     io.emit('topDonorsUpdate', donors);
     io.of('/overlay').emit('topDonorsUpdate', donors);
     io.emit('topChattersUpdate', chatters);
-  }, 5000);
+  }, 5000).unref?.(); // al cerrar el servidor, esto no debe dejar la app abierta
 
   io.of('/overlay').on('connection', (socket) => {
     console.log('Overlay client connected:', socket.id);
@@ -89,11 +95,28 @@ export default function socketHandler(io) {
   io.on('connection', (socket) => {
     console.log('Dashboard client connected:', socket.id);
 
+    // ¿Puede mandar? Con la clave de la app, o si viene de las páginas del
+    // propio servidor. Si no, solo escucha.
+    const canSend = canCommand({
+      origin: socket.handshake.headers.origin,
+      key: socket.handshake.auth?.key,
+    });
+    let warned = false;
+
     // Todas las órdenes del panel pasan por aquí: si una falla (por ejemplo, no
     // se pudo guardar un ajuste), el servidor no se cae y el panel recibe el
     // motivo en pantalla.
     const on = (event, handler) => {
       socket.on(event, async (...args) => {
+        if (!canSend && !isReadOnly(event)) {
+          const callback = args[args.length - 1];
+          if (typeof callback === 'function') callback({ ok: false, error: NO_PERMISSION });
+          if (!warned) {
+            warned = true;
+            console.warn(`🔒 "${event}" rechazado: conexión sin clave (solo puede ver)`);
+          }
+          return;
+        }
         try {
           await handler(...args);
         } catch (err) {
@@ -369,6 +392,7 @@ export default function socketHandler(io) {
 
     on('updateMinecraftConfig', (arg1, arg2) => {
       const { payload, callback } = resolveCallback(arg1, arg2);
+      if (payload?.javaPath !== undefined) payload.javaPath = checkJavaPath(payload.javaPath);
       const updated = updateConfig('minecraft', payload || {});
       const status = getMinecraftStatus();
       io.emit('alertConfig', updated);
@@ -384,6 +408,7 @@ export default function socketHandler(io) {
 
       try {
         if (payload && typeof payload === 'object' && Object.keys(payload).length > 0) {
+          if (payload.javaPath !== undefined) payload.javaPath = checkJavaPath(payload.javaPath);
           updateConfig('minecraft', payload);
         }
 

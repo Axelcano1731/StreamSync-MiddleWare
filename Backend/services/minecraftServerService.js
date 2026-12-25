@@ -5,6 +5,27 @@ import { EventEmitter } from 'events';
 import { spawn } from 'child_process';
 import { getConfig } from '../config/alertConfig.js';
 
+// La ruta de Java solo puede ser el programa de Java (java.exe / javaw.exe) o
+// "java" (el que tenga Windows). Antes se ejecutaba cualquier programa que
+// llegara como "ruta de Java", incluso al solo "validar".
+const JAVA_NAMES = new Set(['java.exe', 'javaw.exe', 'java']);
+
+export function checkJavaPath(value) {
+  const raw = String(value ?? '').trim().replace(/^"(.*)"$/, '$1');
+  if (!raw || raw === 'java') return 'java';
+  if (!JAVA_NAMES.has(path.basename(raw).toLowerCase())) {
+    throw new Error('La ruta de Java debe ser el programa java.exe. Elígelo con el botón «Elegir…».');
+  }
+  let isFile = false;
+  try {
+    isFile = path.isAbsolute(raw) && fs.statSync(raw).isFile();
+  } catch {
+    isFile = false;
+  }
+  if (!isFile) throw new Error(`No se encontró Java en ${raw}.`);
+  return path.resolve(raw);
+}
+
 const minecraftEmitter = new EventEmitter();
 const MAX_LOG_LINES = 250;
 
@@ -473,12 +494,14 @@ export async function validateMinecraftConfig(overrides = {}) {
   let javaError = null;
 
   try {
-    const javaResult = await runProcess(config.javaPath || 'java', ['-version']);
+    const javaResult = await runProcess(checkJavaPath(config.javaPath), ['-version']);
     javaOk = javaResult.code === 0 || Boolean(javaResult.stderr || javaResult.stdout);
     javaVersion = javaResult.stderr.split('\n')[0] || javaResult.stdout.split('\n')[0] || null;
   } catch (error) {
     javaError = error.message;
-    issues.push(`No se pudo ejecutar Java con "${config.javaPath || 'java'}".`);
+    issues.push(/Java/.test(error.message)
+      ? error.message
+      : `No se pudo ejecutar Java con "${config.javaPath || 'java'}".`);
   }
 
   return {
@@ -523,7 +546,7 @@ export async function startMinecraftServer(overrides = {}) {
     fs.writeFileSync(path.join(config.serverDirectory, 'eula.txt'), 'eula=true\n', 'utf-8');
   }
 
-  const javaPath = config.javaPath || 'java';
+  const javaPath = checkJavaPath(config.javaPath);
   const jarArg =
     path.dirname(config.serverJar) === config.serverDirectory
       ? path.basename(config.serverJar)
