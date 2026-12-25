@@ -15,10 +15,11 @@ import { trackEvent } from "../services/statsTracker.js";
 import { getStickerSoundForGift } from "../services/stickerSoundService.js";
 import { seeSticker } from "../services/stickerLibrary.js";
 import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
-import { isDuplicateMessage, isFirstFollow } from "../services/eventGuard.js";
+import { isDuplicateMessage, isFirstFollow, isFirstSubscribe } from "../services/eventGuard.js";
 import { recordRaw } from "../services/liveRecorder.js";
 import {
   usuarioDe,
+  personaDelMensaje,
   comentarioDe,
   likesDe,
   likesTotalesDe,
@@ -376,6 +377,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   const keepSticker = prueba ? () => {} : seeSticker;
   const record = prueba ? () => {} : recordRaw;
   const firstFollowOf = prueba ? () => true : isFirstFollow;
+  const firstSubscribeOf = prueba ? () => true : isFirstSubscribe;
   const username = conn.username;
 
   // ====== ESTADO ======
@@ -567,22 +569,38 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   });
 
   // ====== SUBSCRIBE (suscriptores) ======
-  // OJO: tiktok-live-connector 2.1.0 no tiene WebcastEvent.SUBSCRIBE, así que
-  // de TikTok no llega nunca. El simulador sí la usa (con el nombre "subscribe").
-  const SUBSCRIBE = WebcastEvent.SUBSCRIBE ?? (prueba ? 'subscribe' : null);
-  if (SUBSCRIBE) {
-    connection.on(SUBSCRIBE, (data) => {
-      if (isStale() || isDuplicateMessage('subscribe', data)) return;
-      const user = usuarioDe(data.user) ?? "Usuario desconocido";
-      const profilePic = cacheAndGetPic(data.user);
-      const eventData = { uniqueId: user, profilePic };
+  // tiktok-live-connector 2.6 no tiene WebcastEvent.SUBSCRIBE. Las suscripciones
+  // llegan como SUB_NOTIFY ("subNotify") y, al unirse al equipo de Super Fans,
+  // como SUPER_FAN_JOIN ("superFanJoin"). Las dos salen como "subscribe" (lo
+  // que espera la página de alertas), una sola vez por persona en cada LIVE:
+  // TikTok puede mandar las dos por la misma suscripción.
+  const onSubscription = (tipo) => (data) => {
+    if (isStale() || isDuplicateMessage(tipo, data)) return;
+    // Tal cual llegó, en el registro del LIVE: para revisarlo después.
+    record(tipo.toLowerCase(), data);
+    // En superFanJoin el usuario puede no venir en data.user.
+    const persona = personaDelMensaje(data, { excepto: username });
+    const user = usuarioDe(persona);
+    if (!user) {
+      // Sin nombre no sale una alerta a nombre de nadie (ni una segunda
+      // alerta si la misma suscripción llega también con el nombre).
+      console.warn(`⭐ [SUBSCRIBE] llegó ${tipo} sin usuario: sin alerta (queda en el registro del LIVE)`);
+      return;
+    }
+    if (!firstSubscribeOf(user)) {
+      console.log(`⭐ [SUBSCRIBE] ${user} ya tuvo su alerta en este LIVE (${tipo})`);
+      return;
+    }
+    const profilePic = cacheAndGetPic(persona);
+    const eventData = { uniqueId: user, profilePic };
 
-      console.log(`⭐ [SUBSCRIBE] ${user} se suscribió`);
-      out.emit("subscribe", eventData);
-      track('subscribe', eventData);
-      handle('subscribe', eventData);
-    });
-  }
+    console.log(`⭐ [SUBSCRIBE] ${user} se suscribió (${tipo})`);
+    out.emit("subscribe", eventData);
+    track('subscribe', eventData);
+    handle('subscribe', eventData);
+  };
+  connection.on(WebcastEvent.SUB_NOTIFY, onSubscription('subNotify'));
+  connection.on(WebcastEvent.SUPER_FAN_JOIN, onSubscription('superFanJoin'));
 
   // ====== GIFT ======
   connection.on(WebcastEvent.GIFT, async (data) => {
@@ -766,9 +784,9 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   });
 
   // ====== SUPER FAN ======
-  // En tiktok-live-connector 2.1.0 no existe el evento de suscripción; este
-  // mensaje podría ser lo más parecido. Por ahora solo se guarda en el
-  // registro del LIVE (sin alertas) para revisarlo con un LIVE real.
+  // Otros avisos de Super Fans (no la unión al equipo, que va arriba como
+  // suscripción). Solo se guardan en el registro del LIVE (sin alertas) para
+  // revisarlos con un LIVE real.
   connection.on(WebcastEvent.SUPER_FAN, (data) => {
     if (isStale() || isDuplicateMessage('superFan', data)) return;
     console.log('⭐ [SUPERFAN] mensaje recibido (guardado en el registro del LIVE)');

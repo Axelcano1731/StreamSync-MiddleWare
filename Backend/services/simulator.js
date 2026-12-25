@@ -17,7 +17,6 @@ import { getStickerLibrary } from './stickerLibrary.js';
 
 const ROSE = { id: 5655, name: 'Rose', diamonds: 1 };
 const GALAXY = { id: 11046, name: 'Galaxy', diamonds: 1000 };
-const SUBSCRIBE = WebcastEvent.SUBSCRIBE ?? 'subscribe';
 const NAMES = ['ana', 'beto', 'carla', 'dani', 'eva', 'fer', 'gabi', 'hugo', 'ivan', 'juli'];
 
 let speed = 1; // en pruebas va más rápido
@@ -38,7 +37,8 @@ const user = (name) => ({ displayId: `prueba_${name}`, nickname: `Prueba ${name}
 const build = {
   follow: (name) => [WebcastEvent.FOLLOW, { user: user(name), common: { msgId: msgId() } }],
   share: (name) => [WebcastEvent.SHARE, { user: user(name), common: { msgId: msgId() } }],
-  subscribe: (name) => [SUBSCRIBE, { user: user(name), common: { msgId: msgId() } }],
+  // En 2.6 la suscripción llega como subNotify (no existe "subscribe").
+  subscribe: (name) => [WebcastEvent.SUB_NOTIFY, { user: user(name), subMonth: '1', common: { msgId: msgId() } }],
   member: (name) => [WebcastEvent.MEMBER, { user: user(name), action: 1, common: { msgId: msgId() } }],
   like: (name, likeCount) => [WebcastEvent.LIKE, { user: user(name), count: likeCount, total: String(likeCount), common: { msgId: msgId() } }],
   chat: (name, comment) => [

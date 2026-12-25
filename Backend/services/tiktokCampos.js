@@ -29,6 +29,39 @@ export function usuarioDe(user) {
   return id ? String(id) : null;
 }
 
+// La persona de un mensaje, aunque no venga en data.user. En superFanJoin (un
+// WebcastBarrageMessage) TikTok puede ponerla solo dentro del texto:
+// content.pieces[].userValue.user (o en commonBarrageContent, o en
+// common.displayText). Si tampoco está ahí, se busca en el resto del mensaje,
+// de lo más cercano a lo más hondo y sin bajar demasiado.
+// excepto: un @ que no cuenta (el streamer, que el texto también puede nombrar).
+export function personaDelMensaje(data, { excepto } = {}) {
+  const fuera = excepto ? String(excepto).toLowerCase() : null;
+  const sirve = (u) => {
+    const id = usuarioDe(u);
+    return id && id.toLowerCase() !== fuera ? u : null;
+  };
+  if (sirve(data?.user)) return data.user;
+  for (const texto of [data?.content, data?.commonBarrageContent, data?.common?.displayText]) {
+    for (const pieza of Array.isArray(texto?.pieces) ? texto.pieces : []) {
+      if (sirve(pieza?.userValue?.user)) return pieza.userValue.user;
+    }
+  }
+  const pendientes = [[data, 0]];
+  const vistos = new Set();
+  while (pendientes.length && vistos.size < 500) {
+    const [obj, nivel] = pendientes.shift();
+    if (!obj || typeof obj !== 'object' || ArrayBuffer.isView(obj) || vistos.has(obj)) continue;
+    vistos.add(obj);
+    if (obj !== data && sirve(obj)) return obj;
+    if (nivel >= 6) continue;
+    for (const valor of Array.isArray(obj) ? obj : Object.values(obj)) {
+      if (valor && typeof valor === 'object') pendientes.push([valor, nivel + 1]);
+    }
+  }
+  return null;
+}
+
 export function comentarioDe(data) {
   return String(data?.comment ?? data?.content ?? '');
 }

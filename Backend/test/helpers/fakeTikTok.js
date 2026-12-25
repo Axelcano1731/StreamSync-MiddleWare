@@ -18,14 +18,19 @@ import {
   Gift,
   ImageModel,
   MessageCommonText,
+  Text,
+  TextPiece,
+  TextPieceUser,
   User,
   UserIdentity,
+  WebcastBarrageMessage,
   WebcastChatMessage,
   WebcastGiftMessage,
   WebcastLikeMessage,
   WebcastMemberMessage,
   WebcastRoomUserSeqMessage,
   WebcastSocialMessage,
+  WebcastSubNotifyMessage,
 } from 'tiktok-live-connector';
 
 // Un mensaje con todos sus campos en blanco y encima los datos dados (la
@@ -163,11 +168,27 @@ export function createFakeLive({ roomId = '7450000000000000001', isLive = true }
   live.share = (uniqueId, extra = {}) =>
     send(WebcastEvent.SHARE, comoTikTok(WebcastSocialMessage, { user: user(uniqueId), common: { msgId: nextMsgId(), displayText: { key: 'pm_mt_msg_viewer_share' } }, ...extra }));
 
-  // OJO: tiktok-live-connector 2.x NO tiene WebcastEvent.SUBSCRIBE, así que
-  // hoy StreamSync nunca recibe este evento de TikTok. Se deja para cuando se
-  // use (o para Kick, que sí manda suscripciones).
-  live.subscribe = (uniqueId, extra = {}) =>
-    send(WebcastEvent.SUBSCRIBE ?? 'subscribe', { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
+  // Suscripciones. tiktok-live-connector 2.6 NO tiene WebcastEvent.SUBSCRIBE:
+  // llegan como SUB_NOTIFY ("subNotify"), con el usuario en data.user...
+  live.subNotify = (uniqueId, extra = {}) =>
+    send(WebcastEvent.SUB_NOTIFY, comoTikTok(WebcastSubNotifyMessage, { user: user(uniqueId), subMonth: '1', common: { msgId: nextMsgId() }, ...extra }));
+  live.subscribe = live.subNotify;
+  // ...y al unirse al equipo de Super Fans, como SUPER_FAN_JOIN ("superFanJoin").
+  // La librería lo saca de un WebcastBarrageMessage cuyo texto es
+  // "ttlive_superfan_commentnotif_superfanjoined", y ahí el usuario puede NO
+  // venir en data.user sino dentro del texto (una pieza de tipo usuario).
+  // conStreamer: el texto nombra también al streamer, antes que al fan.
+  // enDataUser: además viene en data.user. uniqueId null: no viene en ningún lado.
+  live.superFanJoin = (uniqueId, { enDataUser = false, conStreamer = null, ...extra } = {}) => {
+    const pieza = (u) => base(TextPiece, { type: 11, userValue: base(TextPieceUser, { user: user(u) }) });
+    const piezas = [conStreamer, uniqueId].filter(Boolean).map(pieza);
+    return send(WebcastEvent.SUPER_FAN_JOIN, comoTikTok(WebcastBarrageMessage, {
+      ...(enDataUser ? { user: user(uniqueId) } : {}),
+      content: base(Text, { key: 'ttlive_superfan_commentnotif_superfanjoined', defaultPattern: '{0:user} se unió al equipo de Super Fans', pieces: piezas }),
+      common: { msgId: nextMsgId() },
+      ...extra,
+    }));
+  };
 
   live.member = (uniqueId, extra = {}) =>
     send(WebcastEvent.MEMBER, comoTikTok(WebcastMemberMessage, { user: user(uniqueId), action: 1, common: { msgId: nextMsgId() }, ...extra }));

@@ -6,7 +6,9 @@
 //   (msgId); si ya lo vimos, se descarta.
 // - Seguidores: cada persona cuenta una vez por LIVE, aunque deje de seguir y
 //   vuelva a seguir.
-// Las dos listas se guardan con el progreso del LIVE (liveSession), así que
+// - Suscripciones: una alerta por persona en cada LIVE (TikTok puede avisar
+//   dos veces: subNotify y superFanJoin).
+// Las listas se guardan con el progreso del LIVE (liveSession), así que
 // también sirven después de cerrar y abrir la app.
 import { registerSessionPart } from './liveSession.js';
 
@@ -15,6 +17,7 @@ const SAVED_MESSAGES = 2000; // en disco: lo que TikTok puede volver a mandar
 
 const seenMessages = new Set(); // en orden de llegada
 const followers = new Set();
+const subscribers = new Set();
 
 // Clave de un mensaje. En los regalos se incluye el paso del combo: si TikTok
 // repitiera el msgId en cada paso, el paso final (el que cuenta) no se pierde.
@@ -46,22 +49,35 @@ export function isFirstFollow(uniqueId) {
   return true;
 }
 
+// true la primera vez que esta persona se suscribe en este LIVE.
+export function isFirstSubscribe(uniqueId) {
+  if (!uniqueId) return true;
+  if (subscribers.has(uniqueId)) return false;
+  subscribers.add(uniqueId);
+  return true;
+}
+
 registerSessionPart('eventGuard', {
   export() {
     return {
       messages: Array.from(seenMessages).slice(-SAVED_MESSAGES),
       followers: Array.from(followers),
+      subscribers: Array.from(subscribers),
     };
   },
   import(data) {
     seenMessages.clear();
     followers.clear();
+    subscribers.clear();
     for (const key of Array.isArray(data?.messages) ? data.messages : []) seenMessages.add(key);
     for (const user of Array.isArray(data?.followers) ? data.followers : []) followers.add(user);
+    // Guardados antes de que existiera esta lista: no traen subscribers.
+    for (const user of Array.isArray(data?.subscribers) ? data.subscribers : []) subscribers.add(user);
   },
   reset() {
-    // Otro LIVE: otra lista de seguidores. Los mensajes vistos se conservan
-    // (son únicos de todos modos).
+    // Otro LIVE: otra lista de seguidores y de suscritos. Los mensajes vistos
+    // se conservan (son únicos de todos modos).
     followers.clear();
+    subscribers.clear();
   },
 });
