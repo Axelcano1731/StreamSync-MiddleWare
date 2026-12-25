@@ -400,7 +400,7 @@ export default function OverlayPanel() {
       <div className="panel">
         <div className="panel-header">
           <div>
-            <div className="panel-title">Creador de Overlays</div>
+            <div className="panel-title">Creador de capas en pantalla</div>
             <div className="panel-subtitle">
               Diseña presets propios para OBS, TikTok LIVE Studio o navegador.
             </div>
@@ -424,7 +424,7 @@ export default function OverlayPanel() {
         <div className="panel">
           <div className="panel-header">
             <div>
-              <div className="panel-title">⚔️ VS Battle — Marcador de Regalos</div>
+              <div className="panel-title">⚔️ Batalla — marcador de regalos</div>
               <div className="panel-subtitle">
                 Elige qué regalo suma a cada lado. El marcador solo aumenta con esos regalos.
               </div>
@@ -1170,7 +1170,7 @@ export default function OverlayPanel() {
       <div className="panel">
         <div className="panel-header">
           <div>
-            <div className="panel-title">CSS Global del Overlay</div>
+            <div className="panel-title">Estilo general de las capas (CSS)</div>
             <div className="panel-subtitle">
               Ajustes visuales avanzados para todos los presets
             </div>
@@ -1193,7 +1193,7 @@ export default function OverlayPanel() {
       <div className="panel">
         <div className="panel-header">
           <div>
-            <div className="panel-title">Metas del Overlay</div>
+            <div className="panel-title">Metas de la capa</div>
             <div className="panel-subtitle">
               Define objetivos que se actualizan durante la sesión en vivo
             </div>

@@ -11,7 +11,7 @@ export const METRICAS = [
   { clave: "entradas", nombre: "Entradas" },
   { clave: "seguidores", nombre: "Seguidores nuevos" },
   { clave: "comentarios", nombre: "Comentarios" },
-  { clave: "likes", nombre: "Likes" },
+  { clave: "likes", nombre: "Me gusta" },
   { clave: "compartidos", nombre: "Compartidos" },
   { clave: "regalos", nombre: "Regalos" },
   { clave: "monedas", nombre: "Monedas" },
@@ -21,7 +21,7 @@ export const METRICAS = [
 export const SERIES = [
   { clave: "espectadores", nombre: "Espectadores" },
   { clave: "comentarios", nombre: "Comentarios" },
-  { clave: "likes", nombre: "Likes" },
+  { clave: "likes", nombre: "Me gusta" },
   { clave: "entradas", nombre: "Entradas" },
   { clave: "seguidores", nombre: "Seguidores" },
   { clave: "regalos", nombre: "Regalos" },

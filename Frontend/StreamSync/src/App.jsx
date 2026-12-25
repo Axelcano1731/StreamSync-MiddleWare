@@ -29,29 +29,8 @@ import PrepararPanel from "./components/PrepararPanel";
 import MisLivesPanel from "./components/MisLivesPanel";
 import { StickerSoundsProvider } from "./context/StickerSoundsContext";
 import Avisos from "./components/Avisos";
+import { tituloDe } from "./services/menu";
 
-const PAGE_TITLES = {
-  preparar: "Preparar directo",
-  dashboard: "Dashboard",
-  misLives: "Mis LIVE",
-  simulator: "Simulador",
-  botones: "Botones para el celular / Stream Deck",
-  misAlertas: "Mis alertas",
-  kick: "Kick",
-  chat: "Chat unido",
-  stickers: "Sonidos de Stickers",
-  alerts: "Alertas",
-  entrances: "Entradas de Superfans",
-  events: "Log de Eventos",
-  overlay: "Overlays",
-  automation: "Automatización",
-  minecraft: "Minecraft",
-  games: "Juegos (Webhooks)",
-  giftMenu: "Menú de Regalos",
-  spotify: "Spotify",
-  wordle: "StreamWordle",
-  settings: "Configuración",
-};
 
 function App() {
   // Lo primero que se ve: «Preparar directo».
@@ -285,7 +264,7 @@ function App() {
             status={status}
             username={username}
             disconnectFromTikTok={disconnectFromTikTok}
-            pageTitle={PAGE_TITLES[currentPage] || "StreamSync"}
+            pageTitle={tituloDe(currentPage)}
           />
           {renderPage()}
         </div>

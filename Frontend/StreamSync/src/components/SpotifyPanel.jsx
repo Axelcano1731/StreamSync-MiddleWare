@@ -429,7 +429,7 @@ export default function SpotifyPanel() {
       {commandLog.length > 0 && (
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">📋 Log de Comandos</div>
+            <div className="panel-title">📋 Registro de comandos</div>
           </div>
           <div
             style={{

@@ -8,7 +8,7 @@ const API = `${BACKEND_URL}/api/game-actions`;
 
 const EVENT_LABELS = {
   gift: "🎁 Regalo",
-  like: "❤️ Likes",
+  like: "❤️ Me gusta",
   follow: "➕ Nuevo seguidor",
   share: "↪️ Compartir directo",
   chat: "💬 Comentario",
@@ -254,7 +254,7 @@ function RuleCard({ rule, baseUrl, preset, onChange, onDelete, onTest, testResul
 
           {rule.event === "like" ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
-              <Field label="Likes necesarios (0 = cada evento)">
+              <Field label="Me gusta necesarios (0 = cada evento)">
                 <input
                   className="input-field"
                   type="number"

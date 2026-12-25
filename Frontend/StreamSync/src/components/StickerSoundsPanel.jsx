@@ -648,7 +648,7 @@ export default function StickerSoundsPanel() {
         <div className="panel info-panel">
           <div className="panel-title">ℹ️ Cómo usar</div>
           <ol className="info-list">
-            <li>Conecta tu TikTok Live</li>
+            <li>Conecta tu LIVE de TikTok</li>
             <li>Cada sticker que envíen en el chat queda guardado en "Tus Stickers de Chat", también cuando no estás en vivo</li>
             <li>Haz click en el sticker y elige un audio (MP3, WAV, OGG...)</li>
             <li>El sonido sonará solo cada vez que envíen ese sticker</li>

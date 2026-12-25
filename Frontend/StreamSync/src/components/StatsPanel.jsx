@@ -2,7 +2,7 @@
 import React from "react";
 
 const STAT_CONFIG = [
-  { key: "likes", icon: "❤️", label: "Likes", className: "likes" },
+  { key: "likes", icon: "❤️", label: "Me gusta", className: "likes" },
   { key: "comments", icon: "💬", label: "Comentarios", className: "comments" },
   { key: "followers", icon: "➕", label: "Seguidores", className: "followers" },
   { key: "shares", icon: "↪️", label: "Compartidas", className: "shares" },

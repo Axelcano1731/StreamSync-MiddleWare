@@ -15,7 +15,7 @@ const EVENT_LABELS = {
   gifts: "Donación",
   follows: "Seguidor",
   shares: "Compartida",
-  likes: "Likes",
+  likes: "Me gusta",
   memberJoins: "Unión",
 };
 
@@ -97,7 +97,7 @@ export default function EventLog({ events }) {
       <div className="panel">
         <div className="panel-header">
           <div>
-            <div className="panel-title">📋 Log de Eventos</div>
+            <div className="panel-title">📋 Registro de eventos</div>
             <div className="panel-subtitle">
               {filtered.length} eventos{" "}
               {filter !== "all" ? `(${EVENT_LABELS[filter]})` : ""}

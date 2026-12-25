@@ -14,7 +14,7 @@ const ALERT_TYPES = [
   { key: "follow", icon: "➕", label: "Nuevos Seguidores", defTitle: "➕ ¡Nuevo seguidor!", defMsg: "{user} te sigue" },
   { key: "share", icon: "↪️", label: "Compartir directo", defTitle: "↪️ ¡Gracias por compartir!", defMsg: "{user} compartió el live" },
   { key: "subscribe", icon: "⭐", label: "Suscriptores", defTitle: "⭐ ¡Nueva suscripción!", defMsg: "{user} se suscribió" },
-  { key: "like", icon: "❤️", label: "Likes", defTitle: "❤️ ¡Likes!", defMsg: "{user} envió {likeCount} likes" },
+  { key: "like", icon: "❤️", label: "Me gusta", defTitle: "❤️ ¡Likes!", defMsg: "{user} envió {likeCount} likes" },
   { key: "memberJoin", icon: "👋", label: "Unirse al directo", defTitle: "👋 ¡Bienvenido!", defMsg: "{user} se unió" },
 ];
 
@@ -25,7 +25,7 @@ const TEMPLATE_VARS = [
   { label: "Regalo", v: "{giftName}" },
   { label: "Cantidad", v: "{repeatCount}" },
   { label: "Diamantes", v: "{diamondCount}" },
-  { label: "Likes", v: "{likeCount}" },
+  { label: "Me gusta", v: "{likeCount}" },
 ];
 
 function readFileAsDataUrl(file) {
@@ -376,7 +376,7 @@ export default function AlertsPanel() {
                         ))}
                       </div>
                     ) : (
-                      <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Conéctate a tu TikTok Live para cargar el catálogo de regalos.</div>
+                      <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>Conéctate a tu LIVE de TikTok para cargar el catálogo de regalos.</div>
                     )}
                   </div>
                 ) : null}

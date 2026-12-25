@@ -110,7 +110,7 @@ export default function InteractionsPanel({ events, topDonors = [] }) {
     { key: "gifts", label: "🎁 Gifts" },
     { key: "follows", label: "➕ Follows" },
     { key: "shares", label: "↪️ Shares" },
-    { key: "likes", label: "❤️ Likes" },
+    { key: "likes", label: "❤️ Me gusta" },
   ];
 
   return (
@@ -171,7 +171,7 @@ export default function InteractionsPanel({ events, topDonors = [] }) {
         {/* Top Donors */}
         <div className="panel">
           <div className="panel-header">
-            <div className="panel-title">🏆 Top Donadores</div>
+            <div className="panel-title">🏆 Los que más regalaron</div>
           </div>
           <div className="donor-list">
             {topDonors.length > 0 ? (

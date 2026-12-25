@@ -818,9 +818,9 @@ export default function MinecraftPanel() {
         </div>
 
         <div className="minecraft-info-card" style={{ marginTop: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>🎬 Overlay para OBS</div>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>🎬 Capa para OBS o Streamlabs</div>
           <div style={{ fontSize: 13, opacity: 0.9, marginBottom: 8 }}>
-            Añádelo como <b>Browser Source</b> para mostrar en pantalla los regalos
+            Añádelo como <b>fuente de navegador</b> para mostrar en pantalla los regalos
             y cuándo se disparan:
           </div>
           <div className="url-bar url-bar-plain">

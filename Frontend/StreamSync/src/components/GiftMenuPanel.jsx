@@ -21,7 +21,7 @@ const MONSTERS = [
 
 const TRIGGERS = [
   { value: "gift", label: "🎁 Regalo" },
-  { value: "like", label: "❤️ Likes" },
+  { value: "like", label: "❤️ Me gusta" },
   { value: "follow", label: "➕ Seguidor" },
   { value: "share", label: "↪️ Compartir" },
   { value: "subscribe", label: "⭐ Suscripción" },
@@ -350,7 +350,7 @@ export default function GiftMenuPanel() {
         </div>
 
         <div className="minecraft-info-card" style={{ marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>🎬 URL para OBS (Browser Source)</div>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>🎬 Dirección para OBS o Streamlabs (fuente de navegador)</div>
           <div className="url-bar url-bar-plain">
             <input className="input-field url-bar-text" readOnly value={OVERLAY_URL} />
             <button

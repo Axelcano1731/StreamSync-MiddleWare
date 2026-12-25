@@ -6,7 +6,7 @@ const EVENT_TYPES = [
   { key: "follow", label: "Seguidores" },
   { key: "share", label: "Compartidas" },
   { key: "chat", label: "Chat" },
-  { key: "like", label: "Likes" },
+  { key: "like", label: "Me gusta" },
   { key: "memberJoin", label: "Entradas" },
 ];
 
@@ -169,7 +169,7 @@ export default function AutomationPanel() {
       <div className="panel">
         <div className="panel-header">
           <div>
-            <div className="panel-title">Automatización por Webhooks</div>
+            <div className="panel-title">Automatización (avisos a otras apps)</div>
             <div className="panel-subtitle">
               Dispara integraciones externas con los eventos del directo.
             </div>
@@ -203,7 +203,7 @@ export default function AutomationPanel() {
         <div className="panel">
           <div className="panel-header">
             <div>
-              <div className="panel-title">Creador de Webhooks</div>
+              <div className="panel-title">Nuevo aviso a otra app</div>
               <div className="panel-subtitle">
                 {webhooks.length} webhooks configurados
               </div>
@@ -248,7 +248,7 @@ export default function AutomationPanel() {
             </div>
 
             <div className="input-group" style={{ marginBottom: 0 }}>
-              <label>URL del webhook</label>
+              <label>Dirección web que recibe el aviso</label>
               <input
                 className="input-field"
                 value={webhookDraft.url}
@@ -358,7 +358,7 @@ export default function AutomationPanel() {
         <div className="panel">
           <div className="panel-header">
             <div>
-              <div className="panel-title">Lista de Webhooks</div>
+              <div className="panel-title">Avisos a otras apps</div>
               <div className="panel-subtitle">
                 Edita, prueba o elimina integraciones existentes
               </div>

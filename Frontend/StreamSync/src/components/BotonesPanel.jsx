@@ -115,7 +115,7 @@ export default function BotonesPanel() {
 
         <div className="panel-title boton-subtitulo">🔊 Tocar un sonido</div>
         {info.sonidos.length === 0 ? (
-          <div className="boton-ayuda">Aún no tienes sonidos. Ponlos en «🔊 Sticker Sounds».</div>
+          <div className="boton-ayuda">Aún no tienes sonidos. Ponlos en «🔊 Sonidos de stickers».</div>
         ) : (
           info.sonidos.map((s) => fila(`sonido-${s.key}`, s.etiqueta, null, s.url))
         )}

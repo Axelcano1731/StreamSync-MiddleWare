@@ -25,7 +25,7 @@
   max-height: calc(100vh - var(--topbar-height));
 }
 
-/* ═══════ SIDEBAR ═══════ */
+/* ═══════ SIDEBAR (menú con nombres visibles) ═══════ */
 .sidebar {
   position: fixed;
   left: 0;
@@ -36,121 +36,140 @@
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 16px 0;
+  padding: 14px 10px;
   z-index: 100;
+  overflow-y: auto;
+}
+
+.sidebar-marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 14px;
+  font-weight: 700;
 }
 
 .sidebar-logo {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
   background: linear-gradient(135deg, var(--accent-primary), var(--color-pink));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2em;
   font-weight: 800;
-  margin-bottom: 24px;
   box-shadow: 0 4px 16px var(--accent-glow);
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.sidebar-logo:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 24px var(--accent-glow);
 }
 
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
   flex: 1;
 }
 
+.sidebar-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-titulo {
+  padding: 4px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sidebar-plegable {
+  display: flex;
+  justify-content: space-between;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+
+.sidebar-plegable:hover {
+  color: var(--text-secondary);
+}
+
 .sidebar-item {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
   cursor: pointer;
-  transition: all 0.2s;
-  color: var(--text-muted);
-  font-size: 1.2em;
+  transition: background 0.15s, color 0.15s;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
   position: relative;
   border: none;
   background: transparent;
 }
 
+.sidebar-icono {
+  width: 20px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 15px;
+}
+
+.sidebar-texto {
+  flex: 1;
+  min-width: 0;
+}
+
 .sidebar-badge {
-  position: absolute;
-  top: 2px;
-  right: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
   background: #ef4444;
   color: white;
-  font-size: 0.5em;
+  font-size: 11px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 18px;
   text-align: center;
-  pointer-events: none;
 }
 
 .sidebar-item:hover {
   background: var(--bg-glass);
-  color: var(--text-secondary);
+  color: var(--text-primary);
 }
 
 .sidebar-item.active {
   background: var(--accent-glow);
-  color: var(--accent-secondary);
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .sidebar-item.active::before {
   content: '';
   position: absolute;
-  left: -16px;
+  left: -10px;
   width: 3px;
-  height: 20px;
+  height: 18px;
   background: var(--accent-primary);
   border-radius: 0 3px 3px 0;
 }
 
-.sidebar-tooltip {
-  position: absolute;
-  left: 56px;
-  background: var(--bg-tertiary);
-  color: var(--text-primary);
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  font-size: 0.8em;
-  font-weight: 500;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: all 0.15s;
-  border: 1px solid var(--border-subtle);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-  z-index: 200;
-}
-
-.sidebar-item:hover .sidebar-tooltip {
-  opacity: 1;
-  transform: translateX(0);
-}
-
 .sidebar-bottom {
-  margin-top: auto;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 /* ═══════ TOPBAR ═══════ */
