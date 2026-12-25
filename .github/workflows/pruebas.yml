@@ -15,9 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 20.16.0 es el Node que trae Electron 30.5.1: con ese corre el backend
-        # dentro de la app instalada. 24 es el de desarrollo.
-        node: ["20.16.0", "24"]
+        # 24.24.0 es el Node que trae Electron 45.8.2: con ese corre el backend
+        # dentro de la app instalada (cambiarlo junto con Electron). 24 es el
+        # de desarrollo (el último 24).
+        node: ["24.24.0", "24"]
     steps:
       - uses: actions/checkout@v4
 
