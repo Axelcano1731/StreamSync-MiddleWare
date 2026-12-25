@@ -10,10 +10,10 @@ import {
   getGiftMap
 } from "../services/tiktokService.js";
 import { getConfig, updateConfig } from "../config/alertConfig.js";
-import { processEvent, resetGoalProgress } from "../services/eventEngine.js";
-import { trackEvent, startSession, endSession } from "../services/statsTracker.js";
+import { processEvent } from "../services/eventEngine.js";
+import { trackEvent } from "../services/statsTracker.js";
 import { getStickerSoundForGift } from "../services/stickerSoundService.js";
-import { startAlertSession } from "../services/alertMediaService.js";
+import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
 
 // Profile picture cache — persists across events so chat can use pics from gift/follow/member
 const profilePicCache = new Map();
@@ -274,6 +274,7 @@ export function disconnectFromTikTok() {
   conn.attempt = 0;
   clearTimer();
   retireCurrent();
+  pauseLive(); // guarda el progreso; si vuelves al mismo LIVE, sigue
   setStatus('offline');
 }
 
@@ -326,13 +327,9 @@ function attachEventHandlers(connection, io, isStale) {
     conn.attempt = 0;
     await refreshAvailableGifts();
     if (isStale()) return; // mientras tanto se pidió otra conexión
-    startSession(username);
-    // Reinicia las alertas de "una vez por persona" solo si es OTRO directo:
-    // se compara por roomId, asi una reconexion no permite que a alguien le
-    // vuelva a sonar la alerta de seguimiento.
-    startAlertSession(state.roomId);
-    resetGoalProgress();
-    setStatus('online', { roomId: state.roomId });
+    // Mismo LIVE (mismo roomId) -> se sigue sumando; otro LIVE -> de cero.
+    const { resumed } = beginLive({ roomId: state.roomId, username });
+    setStatus('online', { roomId: state.roomId, resumed });
   });
 
   connection.on(ControlEvent.DISCONNECTED, () => {
@@ -340,8 +337,7 @@ function attachEventHandlers(connection, io, isStale) {
     if (isStale()) return;
     retired.add(connection);
     console.warn('🔌 Desconectado de TikTok Live');
-    endSession();
-    resetGoalProgress();
+    pauseLive(); // guarda y NO borra: si vuelve al mismo LIVE, sigue sumando
     const delay = nextDelay();
     setStatus('reconnecting', { attempt: conn.attempt, nextRetryMs: delay, message: 'Se cortó la conexión. Reconectando…' });
     // El siguiente intento revisa primero si el LIVE sigue: si terminó, espera.
@@ -354,8 +350,7 @@ function attachEventHandlers(connection, io, isStale) {
     if (isStale()) return;
     retired.add(connection); // la librería se desconecta sola justo después
     console.log('📴 El LIVE terminó:', action);
-    endSession();
-    resetGoalProgress();
+    endLive();
     setStatus('ended', { action, message: 'El LIVE terminó.' });
     waitForLive();
   });

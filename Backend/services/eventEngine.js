@@ -582,6 +582,21 @@ export function clearEventQueue() {
   eventQueue = [];
 }
 
+// Progreso de las metas ({ likes, followers, gifts, diamonds }), para
+// guardarlo con el LIVE y recuperarlo después de una caída.
+export function getGoalProgress() {
+  const goals = getConfig().goals || {};
+  return Object.fromEntries(Object.entries(goals).map(([key, goal]) => [key, Number(goal?.current) || 0]));
+}
+
+export function setGoalProgress(values = {}) {
+  const goals = getConfig().goals || {};
+  for (const [key, value] of Object.entries(values || {})) {
+    if (goals[key]) goals[key].current = Number(value) || 0;
+  }
+  emitGoalProgress(goals);
+}
+
 export function resetGoalProgress() {
   const config = getConfig();
 

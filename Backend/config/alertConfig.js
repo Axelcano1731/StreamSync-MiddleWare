@@ -346,6 +346,19 @@ export function getConfig() {
   return currentConfig;
 }
 
+// Cambia las metas (activar, objetivo) SIN tocar el progreso: el panel manda
+// el "progreso actual" que tenía en pantalla, que puede estar atrasado, y
+// antes eso podía borrar lo sumado en el LIVE.
+export function updateGoals(goalsConfig = {}) {
+  const clean = {};
+  for (const [key, goal] of Object.entries(goalsConfig || {})) {
+    if (!goal || typeof goal !== 'object') continue;
+    const { current, ...rest } = goal;
+    clean[key] = rest;
+  }
+  return updateConfig('goals', clean);
+}
+
 export function updateConfig(section, data) {
   const config = getConfig();
   config[section] = deepMerge(config[section], data);

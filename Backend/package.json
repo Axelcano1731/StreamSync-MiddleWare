@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node Server.js",
     "dev": "nodemon Server.js",
-    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "test": "node --test --test-concurrency=1 --import ./test/helpers/quiet.js \"test/**/*.test.js\"",
     "medir": "node scripts/medir-eventos.mjs"
   },
   "keywords": [],

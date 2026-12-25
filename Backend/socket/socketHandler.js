@@ -6,9 +6,9 @@ import {
   updateTikTokSettings,
 } from '../controllers/tiktokController.js';
 import { connectToKick, disconnectFromKick } from '../controllers/kickController.js';
-import { getConfig, updateConfig, loadConfig } from '../config/alertConfig.js';
+import { getConfig, updateConfig, updateGoals, loadConfig } from '../config/alertConfig.js';
 import { getAllStats, getTopDonors, getTopChatters, getSessionSummary } from '../services/statsTracker.js';
-import { initEngine, startSpotifyBroadcast, emitPreviewAlert, resetGoalProgress } from '../services/eventEngine.js';
+import { initEngine, startSpotifyBroadcast, emitPreviewAlert } from '../services/eventEngine.js';
 import { getSpotifyStatus, getCurrentTrack } from '../services/spotifyService.js';
 import { getWebhookHistory, getWebhookEmitter, sendTestWebhook } from '../services/webhookService.js';
 import {
@@ -118,9 +118,9 @@ export default function socketHandler(io) {
       await connectToTikTok(username, io);
     });
 
+    // Desconectar no borra los números: si vuelves al mismo LIVE, siguen.
     on('disconnectFromTikTok', () => {
       disconnectFromTikTok();
-      resetGoalProgress();
     });
 
     // Usuario guardado y "Conectar sola".
@@ -179,7 +179,7 @@ export default function socketHandler(io) {
     });
 
     on('updateGoals', (goalsConfig) => {
-      const updated = updateConfig('goals', goalsConfig);
+      const updated = updateGoals(goalsConfig);
       emitConfig(io, updated);
     });
 

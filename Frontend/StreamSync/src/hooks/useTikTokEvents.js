@@ -72,7 +72,8 @@ export function useTikTokEvents() {
 
     socket.on("gift", (data) => {
       handleNewEvent(data, "gifts");
-      setLiveStats((prev) => ({ ...prev, gifts: prev.gifts + 1 }));
+      // Igual que el servidor: un combo de 10 rosas son 10 regalos.
+      setLiveStats((prev) => ({ ...prev, gifts: prev.gifts + (data.repeatCount || 1) }));
     });
 
     socket.on("memberJoin", (data) => {
@@ -89,6 +90,23 @@ export function useTikTokEvents() {
     socket.on("status", (data) => {
       const info = data && data.status ? data : { status: "offline" };
       setStatusInfo(info);
+      // Al conectar (o volver al mismo LIVE tras una caída o tras reabrir la
+      // app) los números salen del servidor, que es quien los guarda.
+      if (info.status === "online") {
+        socket.emit("getSessionSummary", (summary) => {
+          const t = summary?.totals;
+          if (!t) return;
+          setLiveStats((prev) => ({
+            ...prev,
+            likes: t.likes ?? prev.likes,
+            comments: t.comments ?? prev.comments,
+            followers: t.followers ?? prev.followers,
+            shares: t.shares ?? prev.shares,
+            gifts: t.gifts ?? prev.gifts,
+            viewers: t.viewers || prev.viewers,
+          }));
+        });
+      }
       // Si el servidor se está conectando solo, muestra con qué usuario
       // (sin pisar lo que la persona esté escribiendo).
       if (info.username) setUsername((prev) => (prev.trim() ? prev : info.username));

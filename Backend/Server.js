@@ -244,7 +244,7 @@ export async function stopBackendServer() {
     return;
   }
 
-  disconnectFromTikTok();
+  disconnectFromTikTok(); // también guarda el progreso del LIVE
 
   const serverToClose = httpServer;
   const ioToClose = ioInstance;

@@ -36,30 +36,45 @@ let snapshotCounters = {
   diamonds: 0,
 };
 
-/**
- * Start a new tracking session
- */
-export function startSession(username) {
-  sessionData = {
-    startTime: Date.now(),
-    endTime: null,
-    username,
-    totals: {
-      likes: 0, comments: 0, followers: 0,
-      shares: 0, gifts: 0, diamonds: 0,
-      viewers: 0, memberJoins: 0,
-    },
-    timeline: [],
-    timelineInterval: null,
-  };
-  userStats.clear();
-  resetSnapshotCounters();
+// Sube con cada cambio: así el guardado automático sabe si hay algo nuevo.
+let version = 0;
 
+export function getVersion() {
+  return version;
+}
+
+const emptyTotals = () => ({
+  likes: 0, comments: 0, followers: 0,
+  shares: 0, gifts: 0, diamonds: 0,
+  viewers: 0, memberJoins: 0,
+});
+
+function startTimeline() {
+  if (sessionData.timelineInterval) clearInterval(sessionData.timelineInterval);
   // Start timeline snapshots every 10 seconds
   sessionData.timelineInterval = setInterval(() => {
     takeSnapshot();
   }, 10000);
   sessionData.timelineInterval.unref?.();
+}
+
+/**
+ * Start a new tracking session
+ */
+export function startSession(username) {
+  if (sessionData.timelineInterval) clearInterval(sessionData.timelineInterval);
+  sessionData = {
+    startTime: Date.now(),
+    endTime: null,
+    username,
+    totals: emptyTotals(),
+    timeline: [],
+    timelineInterval: null,
+  };
+  userStats.clear();
+  resetSnapshotCounters();
+  startTimeline();
+  version++;
 
   console.log(`📊 Stats session started for @${username}`);
 }
@@ -74,6 +89,45 @@ export function endSession() {
   }
   sessionData.endTime = Date.now();
   console.log('📊 Stats session ended');
+}
+
+// Mismo LIVE después de una caída: se sigue sumando sobre lo que había.
+export function resumeSession() {
+  sessionData.endTime = null;
+  startTimeline();
+  console.log(`📊 Stats: sigue la sesión de @${sessionData.username} (mismo LIVE)`);
+}
+
+// Para guardar el progreso del LIVE en disco...
+export function exportState() {
+  return {
+    startTime: sessionData.startTime,
+    endTime: sessionData.endTime,
+    username: sessionData.username,
+    totals: { ...sessionData.totals },
+    timeline: [...sessionData.timeline],
+    users: Array.from(userStats.values()),
+  };
+}
+
+// ...y recuperarlo al abrir la app a mitad del mismo LIVE.
+export function importState(state = {}, username) {
+  if (sessionData.timelineInterval) clearInterval(sessionData.timelineInterval);
+  sessionData = {
+    startTime: state.startTime || Date.now(),
+    endTime: null,
+    username: state.username || username,
+    totals: { ...emptyTotals(), ...(state.totals || {}) },
+    timeline: Array.isArray(state.timeline) ? state.timeline.slice(-60) : [],
+    timelineInterval: null,
+  };
+  userStats.clear();
+  for (const u of Array.isArray(state.users) ? state.users : []) {
+    if (u && u.uniqueId) userStats.set(u.uniqueId, { ...u });
+  }
+  resetSnapshotCounters();
+  startTimeline();
+  version++;
 }
 
 /**
@@ -104,6 +158,7 @@ function resetSnapshotCounters() {
  * Track an event
  */
 export function trackEvent(eventType, data) {
+  version++;
   const userId = data.uniqueId || data.user?.uniqueId || 'unknown';
 
   // Track user stats
