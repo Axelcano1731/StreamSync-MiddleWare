@@ -27,27 +27,30 @@ const runs = new Set(); // simulaciones en marcha: { kind, timers, total, done }
 let idleWaiters = [];
 
 // ---- Eventos con la misma forma que los de TikTok ----
+// La forma de tiktok-live-connector 2.6 (user.displayId, content, count,
+// total como texto, gift...), para que la prueba pase por el mismo camino
+// que un LIVE de verdad.
 
 const msgId = () => `sim-${Date.now()}-${++seq}`;
 const pickName = () => NAMES[seq % NAMES.length];
-const user = (name) => ({ uniqueId: `prueba_${name}`, nickname: `Prueba ${name}`, profilePicture: { url: [] } });
+const user = (name) => ({ displayId: `prueba_${name}`, nickname: `Prueba ${name}`, avatarThumb: { urlList: [] } });
 
 const build = {
   follow: (name) => [WebcastEvent.FOLLOW, { user: user(name), common: { msgId: msgId() } }],
   share: (name) => [WebcastEvent.SHARE, { user: user(name), common: { msgId: msgId() } }],
   subscribe: (name) => [SUBSCRIBE, { user: user(name), common: { msgId: msgId() } }],
-  member: (name) => [WebcastEvent.MEMBER, { user: user(name), actionId: 1, userIdentity: {}, common: { msgId: msgId() } }],
-  like: (name, likeCount) => [WebcastEvent.LIKE, { user: user(name), likeCount, totalLikeCount: likeCount, common: { msgId: msgId() } }],
+  member: (name) => [WebcastEvent.MEMBER, { user: user(name), action: 1, common: { msgId: msgId() } }],
+  like: (name, likeCount) => [WebcastEvent.LIKE, { user: user(name), count: likeCount, total: String(likeCount), common: { msgId: msgId() } }],
   chat: (name, comment) => [
     WebcastEvent.CHAT,
-    { user: user(name), comment, emotes: [], userIdentity: {}, common: { msgId: msgId() } },
+    { user: user(name), content: comment, emotes: [], userIdentity: {}, common: { msgId: msgId() } },
   ],
   sticker: (name, sticker) => [
     WebcastEvent.CHAT,
     {
       user: user(name),
-      comment: '',
-      emotes: [{ emote: { emoteId: sticker.key, image: { imageUrl: sticker.image || null } } }],
+      content: '',
+      emotes: [{ emote: { emoteId: sticker.key, image: { urlList: sticker.image ? [sticker.image] : [] } } }],
       userIdentity: {},
       common: { msgId: msgId() },
     },
@@ -56,11 +59,11 @@ const build = {
     WebcastEvent.GIFT,
     {
       user: user(name),
-      giftId: gift.id,
+      giftId: String(gift.id),
       repeatCount,
       repeatEnd,
       groupId,
-      giftDetails: { giftName: gift.name, diamondCount: gift.diamonds, giftType: combo ? 1 : 2, combo },
+      gift: { id: String(gift.id), name: gift.name, diamondCount: gift.diamonds, type: combo ? 1 : 2, combo },
       common: { msgId: msgId() },
     },
   ],

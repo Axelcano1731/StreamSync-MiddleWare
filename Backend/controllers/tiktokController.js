@@ -17,6 +17,16 @@ import { seeSticker } from "../services/stickerLibrary.js";
 import { beginLive, pauseLive, endLive } from "../services/liveSession.js";
 import { isDuplicateMessage, isFirstFollow } from "../services/eventGuard.js";
 import { recordRaw } from "../services/liveRecorder.js";
+import {
+  usuarioDe,
+  comentarioDe,
+  likesDe,
+  likesTotalesDe,
+  espectadoresDe,
+  primeraImagen,
+  detalleDelRegalo,
+  giftIdDe,
+} from "../services/tiktokCampos.js";
 import { EventEmitter } from "events";
 
 // Profile picture cache — persists across events so chat can use pics from gift/follow/member
@@ -77,7 +87,7 @@ function findAvatarUrl(user) {
 
 function cacheAndGetPic(user) {
   if (!user) return null;
-  const userId = user.uniqueId;
+  const userId = usuarioDe(user);
   const pic = findAvatarUrl(user);
   if (pic && userId) {
     profilePicCache.set(userId, pic);
@@ -408,10 +418,13 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   });
 
   // ====== CHAT ======
+  // Los nombres de los datos cambian entre versiones de la librería (2.1 y
+  // 2.6): se leen con services/tiktokCampos.js. Lo que sale hacia la página
+  // de alertas y el panel conserva los nombres de siempre.
   connection.on(WebcastEvent.CHAT, (data) => {
     if (isStale() || isDuplicateMessage('chat', data)) return;
-    const user = data.user?.uniqueId ?? "Usuario desconocido";
-    const comment = (data.comment ?? "").replace(/\s+/g, " ").trim();
+    const user = usuarioDe(data.user) ?? "Usuario desconocido";
+    const comment = comentarioDe(data).replace(/\s+/g, " ").trim();
     const profilePic = cacheAndGetPic(data.user);
 
     const badges = data.user?.badges || data.user?.badgeList || data.badges || [];
@@ -422,11 +435,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
       ? data.emotes
           .map((e) => ({
             emoteId: e?.emote?.emoteId ? String(e.emote.emoteId) : null,
-            emoteImage:
-              e?.emote?.image?.imageUrl ??
-              e?.emote?.image?.url_list?.[0] ??
-              e?.emote?.image?.mUrls?.[0] ??
-              null,
+            emoteImage: primeraImagen(e?.emote?.image),
           }))
           .filter((s) => s.emoteId || s.emoteImage)
       : [];
@@ -512,14 +521,14 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   // ====== LIKE ======
   connection.on(WebcastEvent.LIKE, (data) => {
     if (isStale() || isDuplicateMessage('like', data)) return;
-    const user = data.user?.uniqueId ?? "Usuario desconocido";
+    const user = usuarioDe(data.user) ?? "Usuario desconocido";
     const eventData = {
       uniqueId: user,
-      likeCount: data.likeCount,
-      totalLikeCount: data.totalLikeCount,
+      likeCount: likesDe(data),
+      totalLikeCount: likesTotalesDe(data),
     };
 
-    console.log(`❤️ [LIKE] ${user} envió ${data.likeCount} likes`);
+    console.log(`❤️ [LIKE] ${user} envió ${eventData.likeCount} likes`);
     out.emit("like", eventData);
     track('like', eventData);
     handle('like', eventData);
@@ -528,7 +537,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   // ====== FOLLOW ======
   connection.on(WebcastEvent.FOLLOW, (data) => {
     if (isStale() || isDuplicateMessage('follow', data)) return;
-    const user = data.user?.uniqueId ?? "Usuario desconocido";
+    const user = usuarioDe(data.user) ?? "Usuario desconocido";
     const profilePic = cacheAndGetPic(data.user);
     // Cada persona cuenta una vez por LIVE (aunque deje de seguir y vuelva).
     // firstFollow es un campo nuevo para la página de alertas.
@@ -548,7 +557,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   // ====== SHARE ======
   connection.on(WebcastEvent.SHARE, (data) => {
     if (isStale() || isDuplicateMessage('share', data)) return;
-    const user = data.user?.uniqueId ?? "Usuario desconocido";
+    const user = usuarioDe(data.user) ?? "Usuario desconocido";
     const eventData = { uniqueId: user };
 
     console.log(`↪️ [SHARE] ${user} compartió el directo`);
@@ -564,7 +573,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   if (SUBSCRIBE) {
     connection.on(SUBSCRIBE, (data) => {
       if (isStale() || isDuplicateMessage('subscribe', data)) return;
-      const user = data.user?.uniqueId ?? "Usuario desconocido";
+      const user = usuarioDe(data.user) ?? "Usuario desconocido";
       const profilePic = cacheAndGetPic(data.user);
       const eventData = { uniqueId: user, profilePic };
 
@@ -592,36 +601,37 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
       // un combo comparten un groupId real (!= "0"); los regalos simples traen
       // groupId "0". Verificado en vivo con volcado de datos.
       const groupId = data.groupId != null ? String(data.groupId) : null;
+      // Lo que el mensaje dice del regalo (giftDetails en 2.1, gift en 2.6).
+      const detalle = detalleDelRegalo(data);
       const isStreak =
-        data.giftDetails?.combo === true || (groupId != null && groupId !== '0');
+        detalle?.combo === true || (groupId != null && groupId !== '0');
 
       if (isStreak && data.repeatEnd != null && !data.repeatEnd) {
         return;
       }
 
       // Categoria del regalo (se conserva por compatibilidad aguas abajo).
-      const giftType = data.giftDetails?.giftType ?? null;
+      const giftType = detalle?.giftType ?? null;
 
-      const giftId = data.giftId ?? data.gift?.giftId ?? data.gift?.id ?? data.gift_key;
+      // Número, como siempre lo recibió la página de alertas (2.6 lo manda como texto).
+      const giftId = giftIdDe(data);
       const repeatCount = data.repeatCount ?? 1;
-      const userId = data.user?.uniqueId ?? "Usuario desconocido";
+      const userId = usuarioDe(data.user) ?? "Usuario desconocido";
       const profilePic = cacheAndGetPic(data.user);
 
       const giftMap = getGiftMap();
       // Preferimos el catálogo (fetchAvailableGifts) por diamantes fiables; si no,
-      // usamos giftDetails que viene embebido en el propio mensaje (campos con
-      // otro naming: giftName/diamondCount/giftImage).
-      let meta = (giftId ? giftMap.get(String(giftId)) : null) || data.giftDetails || data.extendedGiftInfo || data.gift || null;
+      // usamos lo que trae el propio mensaje.
+      let meta = (giftId != null ? giftMap.get(String(giftId)) : null) || detalle || data.extendedGiftInfo || null;
 
-      if (!meta && giftId) {
+      if (!meta && giftId != null) {
         await refreshAvailableGifts();
         meta = giftMap.get(String(giftId));
       }
 
       const name = meta?.name ?? meta?.giftName ?? data.giftName ?? "Gift sin nombre";
       const cost = Number(meta?.diamond_count ?? meta?.diamondCount ?? 0) || 0;
-      const giftImage =
-        meta?.image?.url_list?.[0] ?? meta?.giftImage?.url_list?.[0] ?? null;
+      const giftImage = primeraImagen(meta?.image) ?? primeraImagen(meta?.giftImage);
 
       const eventData = {
         uniqueId: userId,
@@ -668,7 +678,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   connection.on(WebcastEvent.EMOTE, (data) => {
     try {
       if (isStale() || isDuplicateMessage('emote', data)) return;
-      const userId = data.user?.uniqueId ?? "Usuario desconocido";
+      const userId = usuarioDe(data.user) ?? "Usuario desconocido";
       const profilePic = cacheAndGetPic(data.user);
 
       // Algunas versiones entregan emoteList[], otras un único emote
@@ -676,9 +686,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
 
       for (const emote of emotes) {
         const emoteId = emote?.emoteId ?? emote?.id ?? emote?.uuid ?? null;
-        const img = emote?.image ?? emote?.emoteImage ?? null;
-        const emoteImage =
-          img?.url_list?.[0] ?? img?.urlList?.[0] ?? img?.url ?? null;
+        const emoteImage = primeraImagen(emote?.image ?? emote?.emoteImage);
 
         if (!emoteId && !emoteImage) continue;
 
@@ -726,7 +734,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   // ====== MEMBER JOIN (new) ======
   connection.on(WebcastEvent.MEMBER, (data) => {
     if (isStale() || isDuplicateMessage('member', data)) return;
-    const user = data.user?.uniqueId ?? "Usuario desconocido";
+    const user = usuarioDe(data.user) ?? "Usuario desconocido";
     const profilePic = cacheAndGetPic(data.user);
 
     // Identidad respecto al streamer (para las Entradas de Superfans por defecto:
@@ -770,7 +778,7 @@ function attachEventHandlers(connection, io, isStale, { prueba = false } = {}) {
   // ====== ROOM USER (viewer count) ======
   connection.on(WebcastEvent.ROOM_USER, (data) => {
     if (isStale()) return;
-    const viewerCount = data.viewerCount ?? 0;
+    const viewerCount = espectadoresDe(data);
     console.log(`👁️ [VIEWERS] ${viewerCount} espectadores`);
     out.emit("roomUser", { viewerCount });
     track('roomUser', { viewerCount });

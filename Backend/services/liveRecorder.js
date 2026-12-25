@@ -16,6 +16,7 @@ import { getDataDir } from '../config/paths.js';
 import { addNotice } from '../config/storage.js';
 import { onTrack } from './statsTracker.js';
 import { registerSessionPart } from './liveSession.js';
+import { usuarioDe } from './tiktokCampos.js';
 
 const BOM = '﻿';
 const EOL = '\r\n';
@@ -313,7 +314,7 @@ export function recordRaw(tipo, data) {
   } catch {
     detail = String(data);
   }
-  pending.push(row([secondText(clock()), tipo, data?.user?.uniqueId || '', detail, null, null]));
+  pending.push(row([secondText(clock()), tipo, usuarioDe(data?.user) || '', detail, null, null]));
   scheduleFlush();
 }
 

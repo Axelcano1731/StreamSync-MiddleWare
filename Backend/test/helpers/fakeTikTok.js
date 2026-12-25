@@ -3,8 +3,43 @@
 // LIVE de TikTok simulado. Imita la conexión de tiktok-live-connector 2.x
 // (mismos nombres de eventos y la misma forma de los datos) para probar
 // StreamSync sin estar en vivo.
+//
+// Los datos de cada evento se arman con los mensajes de la propia librería:
+// se codifican y se vuelven a leer, así llegan con la misma forma que en un
+// LIVE (en 2.6: user.displayId, content, count, total como texto, gift...).
 import { EventEmitter } from 'events';
-import { ControlEvent, WebcastEvent, UserOfflineError } from 'tiktok-live-connector';
+import {
+  ControlEvent,
+  WebcastEvent,
+  UserOfflineError,
+  CommonMessageData,
+  EmojiEmoteWithIndex,
+  EmoteModel,
+  Gift,
+  ImageModel,
+  MessageCommonText,
+  User,
+  UserIdentity,
+  WebcastChatMessage,
+  WebcastGiftMessage,
+  WebcastLikeMessage,
+  WebcastMemberMessage,
+  WebcastRoomUserSeqMessage,
+  WebcastSocialMessage,
+} from 'tiktok-live-connector';
+
+// Un mensaje con todos sus campos en blanco y encima los datos dados (la
+// librería no rellena los que faltan al codificar).
+const base = (Tipo, datos = {}) => ({ ...Tipo.decode(new Uint8Array()), ...datos });
+const imagen = (url) => base(ImageModel, { urlList: [url] });
+const comun = ({ displayText, ...c } = {}) =>
+  base(CommonMessageData, { ...c, ...(displayText ? { displayText: base(MessageCommonText, displayText) } : {}) });
+
+// Como llega de TikTok: el mensaje se codifica y se lee con la librería.
+function comoTikTok(Tipo, { common, ...datos }) {
+  const mensaje = base(Tipo, { ...datos, ...(common ? { common: comun(common) } : {}) });
+  return Tipo.decode(Tipo.encode(mensaje).finish());
+}
 
 let msgSeq = 1;
 const nextMsgId = () => String(7_400_000_000_000_000_000n + BigInt(msgSeq++));
@@ -72,11 +107,15 @@ export function createFakeLive({ roomId = '7450000000000000001', isLive = true }
   live.factory = (uniqueId, options) => new FakeConnection(uniqueId, options);
   live.current = () => live.connections[live.connections.length - 1] || null;
 
-  const user = (uniqueId) => ({
-    uniqueId,
-    nickname: uniqueId,
-    profilePicture: { url: [`https://example.invalid/${uniqueId}.jpg`] },
-  });
+  // En 2.6 el usuario (@) viene en displayId y la foto en avatarThumb.
+  const user = (uniqueId) =>
+    base(User, {
+      id: String(7_100_000_000_000_000_000n + BigInt(uniqueId.length)),
+      displayId: uniqueId,
+      nickname: uniqueId,
+      avatarThumb: imagen(`https://example.invalid/${uniqueId}.jpg`),
+    });
+  const sinIdentidad = () => base(UserIdentity);
 
   const send = (event, data) => {
     const conn = live.current();
@@ -86,51 +125,55 @@ export function createFakeLive({ roomId = '7450000000000000001', isLive = true }
   };
 
   // ---- Eventos del LIVE ----
+  // Likes: count = los de este mensaje; total = todos los del LIVE (texto).
   live.like = (uniqueId, likeCount = 15, extra = {}) =>
-    send(WebcastEvent.LIKE, { user: user(uniqueId), likeCount, totalLikeCount: likeCount, common: { msgId: nextMsgId() }, ...extra });
+    send(WebcastEvent.LIKE, comoTikTok(WebcastLikeMessage, { user: user(uniqueId), count: likeCount, total: String(likeCount), common: { msgId: nextMsgId() }, ...extra }));
 
   live.chat = (uniqueId, comment, extra = {}) =>
-    send(WebcastEvent.CHAT, { user: user(uniqueId), comment, emotes: [], userIdentity: {}, common: { msgId: nextMsgId() }, ...extra });
+    send(WebcastEvent.CHAT, comoTikTok(WebcastChatMessage, { user: user(uniqueId), content: comment, emotes: [], userIdentity: sinIdentidad(), common: { msgId: nextMsgId() }, ...extra }));
 
   live.sticker = (uniqueId, emoteId, extra = {}) =>
-    send(WebcastEvent.CHAT, {
+    send(WebcastEvent.CHAT, comoTikTok(WebcastChatMessage, {
       user: user(uniqueId),
-      comment: '',
-      emotes: [{ emote: { emoteId: String(emoteId), image: { imageUrl: `https://example.invalid/${emoteId}.png` } } }],
-      userIdentity: {},
+      content: '',
+      emotes: [base(EmojiEmoteWithIndex, { emote: base(EmoteModel, { emoteId: String(emoteId), image: imagen(`https://example.invalid/${emoteId}.png`) }) })],
+      userIdentity: sinIdentidad(),
       common: { msgId: nextMsgId() },
       ...extra,
-    });
+    }));
 
   // Regalo. Un regalo simple llega en un solo mensaje (groupId "0"); un combo
   // llega con varios mensajes del mismo groupId y el último trae repeatEnd.
   live.gift = (uniqueId, gift = ROSE, { repeatCount = 1, msgId = nextMsgId(), combo = false, groupId, repeatEnd = 1 } = {}) =>
-    send(WebcastEvent.GIFT, {
+    send(WebcastEvent.GIFT, comoTikTok(WebcastGiftMessage, {
       user: user(uniqueId),
-      giftId: gift.id,
+      giftId: String(gift.id),
       repeatCount,
       repeatEnd,
       groupId: groupId ?? (combo ? '9001' : '0'),
-      giftDetails: { giftName: gift.name, diamondCount: gift.diamonds, giftType: 1, combo },
+      gift: base(Gift, { id: String(gift.id), name: gift.name, diamondCount: gift.diamonds, type: 1, combo, image: imagen(`https://example.invalid/${gift.id}.png`) }),
       common: { msgId },
-    });
+    }));
 
+  // Seguir y compartir llegan en el mismo tipo de mensaje; la librería los
+  // separa por la clave del texto (displayText.key).
   live.follow = (uniqueId, extra = {}) =>
-    send(WebcastEvent.FOLLOW, { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
+    send(WebcastEvent.FOLLOW, comoTikTok(WebcastSocialMessage, { user: user(uniqueId), common: { msgId: nextMsgId(), displayText: { key: 'pm_mt_msg_viewer_follow' } }, ...extra }));
 
   live.share = (uniqueId, extra = {}) =>
-    send(WebcastEvent.SHARE, { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
+    send(WebcastEvent.SHARE, comoTikTok(WebcastSocialMessage, { user: user(uniqueId), common: { msgId: nextMsgId(), displayText: { key: 'pm_mt_msg_viewer_share' } }, ...extra }));
 
-  // OJO: tiktok-live-connector 2.1.0 NO tiene WebcastEvent.SUBSCRIBE, así que
-  // hoy StreamSync nunca recibe este evento de TikTok. Se deja para cuando la
-  // librería lo tenga (o para Kick, que sí manda suscripciones).
+  // OJO: tiktok-live-connector 2.x NO tiene WebcastEvent.SUBSCRIBE, así que
+  // hoy StreamSync nunca recibe este evento de TikTok. Se deja para cuando se
+  // use (o para Kick, que sí manda suscripciones).
   live.subscribe = (uniqueId, extra = {}) =>
     send(WebcastEvent.SUBSCRIBE ?? 'subscribe', { user: user(uniqueId), common: { msgId: nextMsgId() }, ...extra });
 
   live.member = (uniqueId, extra = {}) =>
-    send(WebcastEvent.MEMBER, { user: user(uniqueId), actionId: 1, userIdentity: {}, common: { msgId: nextMsgId() }, ...extra });
+    send(WebcastEvent.MEMBER, comoTikTok(WebcastMemberMessage, { user: user(uniqueId), action: 1, common: { msgId: nextMsgId() }, ...extra }));
 
-  live.viewers = (viewerCount) => send(WebcastEvent.ROOM_USER, { viewerCount });
+  // Espectadores: en 2.6 llegan en total, como texto.
+  live.viewers = (viewerCount) => send(WebcastEvent.ROOM_USER, comoTikTok(WebcastRoomUserSeqMessage, { total: String(viewerCount) }));
 
   // ---- Fallos ----
   // Se cae la conexión (como si se cortara internet un momento).
