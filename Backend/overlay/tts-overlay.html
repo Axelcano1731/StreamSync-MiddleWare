@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>StreamSync — Voz del chat</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+    #conn {
+      position: fixed; bottom: 6px; right: 8px; font: 11px 'Segoe UI', sans-serif; color: #fff;
+      background: rgba(0,0,0,.55); padding: 4px 9px; border-radius: 999px;
+    }
+    #conn.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="conn" class="hidden">voz: conectando…</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+  // Lector de chat para OBS / Streamlabs: añadir como "Fuente de navegador" y
+  // marcar "Controlar audio mediante OBS". Parámetros opcionales:
+  //   ?voice=es-MX-DaliaNeural   voz neuronal a usar
+  //   ?volume=0.8                volumen 0..1 (sustituye al de la config)
+  //   ?status=1                  muestra el indicador de conexión (para depurar)
+  (function () {
+    'use strict';
+    const BACKEND_URL = window.location.origin;
+    const params = new URLSearchParams(location.search);
+    const VOICE = params.get('voice') || 'es-MX-DaliaNeural';
+    const VOLUME = params.has('volume') ? Math.max(0, Math.min(1, Number(params.get('volume')))) : null;
+    const MAX_QUEUE = 20;
+
+    const connEl = document.getElementById('conn');
+    if (params.get('status') === '1') connEl.classList.remove('hidden');
+    const setStatus = (t) => { connEl.textContent = 'voz: ' + t; };
+
+    let queue = [];
+    let speaking = false;
+
+    async function playNext() {
+      if (speaking) return;
+      const item = queue.shift();
+      if (!item) return;
+      speaking = true;
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/tts/speak`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: item.text,
+            voice: item.voice || VOICE,
+            rate: item.rate ?? 1,
+            pitch: item.pitch ?? 1,
+          }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const url = URL.createObjectURL(await res.blob());
+        const audio = new Audio(url);
+        audio.volume = VOLUME ?? item.volume ?? 0.8;
+        const done = () => { URL.revokeObjectURL(url); speaking = false; playNext(); };
+        audio.onended = done;
+        audio.onerror = done;
+        await audio.play();
+      } catch (err) {
+        console.error('[tts-overlay]', err);
+        setStatus('error ' + err.message);
+        speaking = false;
+        playNext();
+      }
+    }
+
+    const socket = io();
+    socket.on('connect', () => setStatus('conectado'));
+    socket.on('disconnect', () => setStatus('desconectado'));
+    socket.on('tts', (ev) => {
+      if (!ev || !String(ev.text || '').trim()) return;
+      if (ev.priority > 0) queue.unshift(ev); else queue.push(ev);
+      if (queue.length > MAX_QUEUE) queue = queue.slice(0, MAX_QUEUE);
+      playNext();
+    });
+  })();
+  </script>
+</body>
+</html>

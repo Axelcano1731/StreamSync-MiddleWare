@@ -1,5 +1,6 @@
 import { connectToTikTok, cancelReconnect } from '../controllers/tiktokController.js';
 import { disconnectConnection } from '../services/tiktokService.js';
+import { connectToKick, disconnectFromKick } from '../controllers/kickController.js';
 import { getConfig, updateConfig, loadConfig } from '../config/alertConfig.js';
 import { getAllStats, getTopDonors, getTopChatters, getSessionSummary } from '../services/statsTracker.js';
 import { initEngine, startSpotifyBroadcast, emitPreviewAlert, resetGoalProgress } from '../services/eventEngine.js';
@@ -91,6 +92,16 @@ export default function socketHandler(io) {
       io.emit('status', { status: 'offline' });
     });
 
+    // Kick es independiente de TikTok: se pueden tener las dos a la vez y sus
+    // eventos entran por el mismo motor.
+    socket.on('connectToKick', async (channel) => {
+      await connectToKick(channel, io);
+    });
+
+    socket.on('disconnectFromKick', () => {
+      disconnectFromKick(io);
+    });
+
     socket.on('getAlertConfig', (callback) => {
       const config = getConfig();
       if (typeof callback === 'function') callback(config);
@@ -111,6 +122,19 @@ export default function socketHandler(io) {
     socket.on('updateTTS', (ttsConfig) => {
       const updated = updateConfig('tts', ttsConfig);
       io.emit('alertConfig', updated);
+    });
+
+    // Permisos de los comandos de música del chat (!pedir, !play, !skip, !song).
+    socket.on('getMusicCommands', (callback) => {
+      const musicCommands = getConfig().musicCommands;
+      if (typeof callback === 'function') callback(musicCommands);
+      else socket.emit('musicCommands', musicCommands);
+    });
+
+    socket.on('updateMusicCommands', (musicCommands, callback) => {
+      const updated = updateConfig('musicCommands', musicCommands);
+      io.emit('musicCommands', updated.musicCommands);
+      if (typeof callback === 'function') callback(updated.musicCommands);
     });
 
     socket.on('updateGoals', (goalsConfig) => {

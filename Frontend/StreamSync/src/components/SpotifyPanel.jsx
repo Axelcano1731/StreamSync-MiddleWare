@@ -4,7 +4,162 @@ import socket from "../services/socketService";
 
 const params = new URLSearchParams(window.location.search);
 const backendPort = params.get('backendPort') || '3000';
-const API_BASE = `http://localhost:${backendPort}/api/spotify`;
+// Spotify ya no acepta "localhost" como Redirect URI: exige la IP de loopback.
+const API_BASE = `http://127.0.0.1:${backendPort}/api/spotify`;
+
+const MUSIC_CMDS = [
+  { key: "request", label: "🎶 !pedir / !sr", desc: "Añade la canción a la cola, sin cortar la que suena", cooldown: true },
+  { key: "play", label: "▶️ !play", desc: "Reproduce YA y corta la canción actual" },
+  { key: "skip", label: "⏭️ !skip / !saltar", desc: "Salta a la siguiente canción" },
+  { key: "nowPlaying", label: "🎵 !song / !np", desc: "Muestra qué está sonando" },
+];
+
+const MUSIC_GROUPS = [
+  { key: "moderators", label: "🛡️ Moderadores" },
+  { key: "subscribers", label: "⭐ Suscriptores" },
+  { key: "followers", label: "➕ Seguidores" },
+  { key: "fansClub", label: "💖 Club de Fans" },
+];
+
+// Quién puede usar cada comando de música: encendido/apagado, grupos
+// (todos, mods, subs, seguidores, fans) y una lista de usuarios concretos.
+function MusicPermissions() {
+  const [cmds, setCmds] = useState(null);
+  const [draft, setDraft] = useState({});
+
+  useEffect(() => {
+    const onCmds = (c) => c && setCmds(c);
+    socket.emit("getMusicCommands", onCmds);
+    socket.on("musicCommands", onCmds);
+    return () => socket.off("musicCommands", onCmds);
+  }, []);
+
+  if (!cmds) return null;
+
+  const patch = (key, changes) => {
+    const merged = { ...cmds[key], ...changes };
+    setCmds({ ...cmds, [key]: merged });
+    socket.emit("updateMusicCommands", { [key]: merged });
+  };
+
+  const toggleGroup = (key, group) => {
+    const a = cmds[key].audience || {};
+    if (group === "everyone") {
+      patch(key, {
+        audience: { everyone: true, moderators: false, subscribers: false, followers: false, fansClub: false },
+      });
+    } else {
+      patch(key, { audience: { ...a, everyone: false, [group]: !a[group] } });
+    }
+  };
+
+  const addUser = (key) => {
+    const name = (draft[key] || "").trim().replace(/^@/, "");
+    if (!name) return;
+    const list = cmds[key].allowedUsers || [];
+    if (!list.some((u) => u.toLowerCase() === name.toLowerCase())) {
+      patch(key, { allowedUsers: [...list, name] });
+    }
+    setDraft((d) => ({ ...d, [key]: "" }));
+  };
+
+  const removeUser = (key, name) =>
+    patch(key, { allowedUsers: (cmds[key].allowedUsers || []).filter((u) => u !== name) });
+
+  return (
+    <div className="panel">
+      <div className="panel-header">
+        <div>
+          <div className="panel-title">🔐 Permisos de los comandos</div>
+          <div className="panel-subtitle">
+            Elige quién puede usar cada comando: un grupo, o solo personas concretas
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {MUSIC_CMDS.map((c) => {
+          const cmd = cmds[c.key] || {};
+          const a = cmd.audience || {};
+          const users = cmd.allowedUsers || [];
+          return (
+            <div className="alert-config-card" key={c.key} style={{ opacity: cmd.enabled ? 1 : 0.7 }}>
+              <div className="config-row">
+                <div>
+                  <div style={{ fontWeight: 700 }}>{c.label}</div>
+                  <div style={{ fontSize: "0.78em", color: "var(--text-muted)" }}>{c.desc}</div>
+                </div>
+                <label className="toggle">
+                  <input type="checkbox" checked={!!cmd.enabled}
+                    onChange={(e) => patch(c.key, { enabled: e.target.checked })} />
+                  <span className="toggle-slider"></span>
+                </label>
+              </div>
+
+              {cmd.enabled && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+                  <div>
+                    <div style={{ fontSize: "0.75em", color: "var(--text-muted)", marginBottom: 6 }}>
+                      Quién puede usarlo
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <button type="button" className={`filter-tab ${a.everyone ? "active" : ""}`}
+                        onClick={() => toggleGroup(c.key, "everyone")}>
+                        👥 Todos
+                      </button>
+                      {MUSIC_GROUPS.map((g) => (
+                        <button key={g.key} type="button"
+                          className={`filter-tab ${!a.everyone && a[g.key] ? "active" : ""}`}
+                          onClick={() => toggleGroup(c.key, g.key)}>
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: "0.75em", color: "var(--text-muted)", marginBottom: 6 }}>
+                      Personas concretas que siempre pueden (usuario de TikTok)
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input className="input-field" placeholder="@usuario" value={draft[c.key] || ""}
+                        onChange={(e) => setDraft((d) => ({ ...d, [c.key]: e.target.value }))}
+                        onKeyDown={(e) => e.key === "Enter" && addUser(c.key)} />
+                      <button type="button" className="btn" onClick={() => addUser(c.key)}>Añadir</button>
+                    </div>
+                    {users.length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                        {users.map((u) => (
+                          <span key={u} className="filter-tab active"
+                            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                            @{u}
+                            <button type="button" onClick={() => removeUser(c.key, u)} title="Quitar"
+                              style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", padding: 0 }}>
+                              ✕
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {c.cooldown && (
+                    <div className="config-row">
+                      <span className="config-label">⏱️ Espera entre peticiones (segundos)</span>
+                      <input className="input-field" type="number" min="0" style={{ width: 90 }}
+                        value={cmd.cooldownSec ?? 30}
+                        onChange={(e) => patch(c.key, { cooldownSec: Math.max(0, Number(e.target.value) || 0) })} />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function SpotifyPanel() {
   const [clientId, setClientId] = useState(
@@ -23,15 +178,19 @@ export default function SpotifyPanel() {
     socket.on("spotifyStatus", (s) => setStatus(s));
     socket.on("nowPlaying", (track) => setNowPlaying(track));
     socket.on("chatResponse", (data) => {
-      setCommandLog((prev) => [data, ...prev].slice(0, 20));
+      setCommandLog((prev) => [data, ...prev].slice(0, 10));
     });
 
-    // Poll now playing
+    // Poll status + now playing. El estado también se consulta periódicamente
+    // porque el backend no avisa cuando termina el login en la ventana emergente.
     const interval = setInterval(() => {
+      socket.emit("getSpotifyStatus", (s) => {
+        if (s) setStatus(s);
+      });
       socket.emit("getSpotifyNowPlaying", (track) => {
         if (track) setNowPlaying(track);
       });
-    }, 5000);
+    }, 3000);
 
     return () => {
       clearInterval(interval);
@@ -222,7 +381,8 @@ export default function SpotifyPanel() {
               >
                 <tbody>
                   {[
-                    ["!play <canción>", "Busca y reproduce una canción"],
+                    ["!pedir <canción> (o !sr)", "Añade una canción a la cola"],
+                    ["!play <canción>", "Reproduce YA una canción (corta la actual)"],
                     ["!song / !np", "Muestra la canción actual"],
                     ["!skip", "Salta a la siguiente canción"],
                   ].map(([cmd, desc]) => (
@@ -262,6 +422,8 @@ export default function SpotifyPanel() {
           </div>
         )}
       </div>
+
+      <MusicPermissions />
 
       {/* Command Log */}
       {commandLog.length > 0 && (

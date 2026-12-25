@@ -20,11 +20,13 @@ import GiftMenuPanel from "./components/GiftMenuPanel";
 import { VoiceSettings } from "./components/VoiceSettings";
 import WordlePanel from "./components/WordlePanel";
 import ChatPanel from "./components/ChatPanel";
+import KickPanel from "./components/KickPanel";
 import StickerSoundsPanel from "./components/StickerSoundsPanel";
 import { StickerSoundsProvider } from "./context/StickerSoundsContext";
 
 const PAGE_TITLES = {
   dashboard: "Dashboard",
+  kick: "Kick",
   chat: "Chat en Vivo",
   stickers: "Sonidos de Stickers",
   alerts: "Alertas",
@@ -171,6 +173,15 @@ function App() {
         return (
           <div className="main-content">
             <WordlePanel />
+          </div>
+        );
+
+      // Kick NO pasa por renderConnectGate: es independiente de TikTok y debe
+      // poder conectarse con TikTok ya en directo (que es el caso normal).
+      case "kick":
+        return (
+          <div className="main-content">
+            <KickPanel />
           </div>
         );
 

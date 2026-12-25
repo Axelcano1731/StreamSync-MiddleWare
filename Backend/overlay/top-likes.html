@@ -3,10 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <title>StreamSync — Top Likes</title>
-  <link rel="stylesheet" href="widgets.css" />
+  <!-- ?v= sube cada vez que cambia el diseno: el navegador de TTLS cachea el CSS
+       y sin esto seguia pintando el estilo viejo (panel oscuro con borde morado). -->
+  <link rel="stylesheet" href="widgets.css?v=4" />
+  <!-- Misma estructura que top-donors (avatar + nombre + cifra debajo), asi que
+       usa los valores por defecto de widgets.css. -->
+
 </head>
 <body>
-  <div class="widget" id="widget" style="top: 20px; right: 20px; width: 300px;">
+  <!-- Anclado arriba-IZQUIERDA a proposito: la tarjeta queda siempre en la
+       esquina de origen de la fuente, la misma que agarras al colocarla en
+       OBS/TTLS. Anclado a la derecha, con una fuente mas ancha de la cuenta la
+       tarjeta se iba al extremo opuesto y parecia que el overlay no cargaba. -->
+  <div class="widget" id="widget" style="top: 20px; left: 20px; width: 300px;">
     <div class="widget-header">
       <span class="widget-icon">❤️</span>
       <span class="widget-title">Top Likes</span>
@@ -15,6 +24,15 @@
     <ol class="leaderboard" id="leaderboard"></ol>
   </div>
 
+  <script>
+    // Por defecto la tarjeta rellena la fuente y lleva fondo opaco (ver
+    // widgets.css). Estos parametros solo sirven para volver al aspecto antiguo.
+    (function () {
+      const p = new URLSearchParams(location.search);
+      if (p.get('fill') === '0') document.body.classList.add('no-fill');
+      if (p.get('solid') === '1') document.body.classList.add('solid');
+    })();
+  </script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="top-likes.js"></script>
 </body>

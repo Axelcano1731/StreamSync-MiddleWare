@@ -1,11 +1,13 @@
 /* StreamSync — Shared Widget Styles for OBS Overlays */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+/* Sin dependencias externas: el navegador de TikTok LIVE Studio no resuelve
+   hosts externos, y un @import es bloqueante -> la hoja se queda colgada y el
+   overlay sale en blanco. Misma razon por la que socket.io se sirve local. */
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
   background: transparent;
-  font-family: 'Inter', sans-serif;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
   overflow: hidden;
   width: 100vw;
   height: 100vh;
@@ -13,6 +15,120 @@ body {
 }
 
 .hidden { display: none !important; }
+
+/* ═══════ LA TARJETA RELLENA LA FUENTE (comportamiento por defecto) ═══════
+   TTLS no es de fiar con el tamano que entrega a una fuente de navegador: puede
+   ignorar la resolucion personalizada y seguir dando el viewport anterior (visto
+   800x600 con los campos puestos en 340x370). Con la tarjeta anclada a una
+   esquina, en un viewport mayor del previsto queda un rectangulo casi vacio con
+   la tarjeta perdida en un borde, y parece que el overlay no carga. Fue un bug
+   recurrente durante dias.
+
+   Por eso la tarjeta ocupa TODO el viewport, sea cual sea: lo que se ve en el
+   canvas ES la tarjeta, y el tamano lo decides estirando la fuente en OBS/TTLS.
+   No depende de acertar ninguna resolucion.
+
+   Opt-out por URL si algun dia se quiere el aspecto antiguo:
+     ?fill=0   vuelve a la tarjeta anclada a la esquina
+     ?solid=0  vuelve al fondo translucido */
+body:not(.no-fill) .widget {
+  position: fixed;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: auto !important;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  /* TODO el contenido se dimensiona en em a partir de aqui, asi que esta linea
+     escala el widget entero con la fuente.
+     Se toma el MENOR de dos limites, uno por cada dimension:
+       - 5.2vw            para que los nombres largos quepan a lo ancho
+       - --alto-fuente    para que TODAS las filas quepan a lo alto
+     Con vmin a secas la letra salia diminuta en fuentes con alto de sobra
+     (12px en una caja de 370 de alto), que es lo que se veia mal.
+
+     --alto-fuente lo fija cada overlay segun cuanto ocupe SU fila: no es igual
+     5 filas de una linea que 5 con subtitulo o que 8 seguidas. El valor por
+     defecto es el mas conservador (top-donors, que lleva subtitulo). */
+  font-size: clamp(10px, min(5.2vw, var(--alto-fuente, 5.1vh)), 40px);
+  padding: 0.9em 1.1em;
+}
+
+/* La lista ocupa el alto que sobra y reparte las filas por el, en vez de
+   amontonarlas arriba dejando la mitad de la tarjeta vacia. Se recorta si no
+   cabe, en lugar de desbordar. */
+body:not(.no-fill) .leaderboard,
+body:not(.no-fill) .follower-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+}
+
+/* Las filas se ENCOGEN para repartirse el alto disponible, asi desbordar es
+   imposible por construccion en vez de depender de afinar el tamano de letra
+   (da igual 5 filas u 8, con subtitulo o sin el).
+   El max-height es imprescindible: sin el, con una sola fila en la lista esa
+   fila se estiraba a todo el alto de la tarjeta y quedaba absurda. Con tope,
+   pocas filas se apilan arriba con su altura natural y muchas se comprimen. */
+body:not(.no-fill) .leaderboard-item,
+body:not(.no-fill) .follower-item {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: var(--fila-max, 3.4em);
+  overflow: hidden;
+}
+
+/* SIN FONDO por defecto: en un directo un listado debe ser texto flotando, no
+   un cajon opaco tapando la escena. La legibilidad la da la sombra del texto
+   (mas abajo), no un panel detras.
+   Con ?solid=1 se recupera el panel, por si hace falta sobre un fondo muy claro. */
+body:not(.no-fill) .widget {
+  background: none;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body.solid .widget {
+  background: rgba(12, 12, 20, 0.82);
+  border: 0.06em solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.5em;
+  backdrop-filter: blur(14px);
+}
+
+/* Contorno oscuro en TODO el texto: es lo que lo mantiene legible sobre
+   cualquier cosa que haya detras, claro u oscuro, sin necesidad de fondo. */
+body:not(.no-fill) .widget {
+  text-shadow:
+    0 0.06em 0.12em rgba(0, 0, 0, 0.95),
+    0 0 0.25em rgba(0, 0, 0, 0.85),
+    0 0 0.08em rgba(0, 0, 0, 1);
+}
+
+/* Nombre y cifra son lo que se lee de un vistazo: contorno mas cerrado para que
+   aguanten incluso sobre blanco puro, que es el peor caso. */
+body:not(.no-fill) .user-name,
+body:not(.no-fill) .stat-value,
+body:not(.no-fill) .widget-title {
+  text-shadow:
+    0 0.06em 0.14em rgba(0, 0, 0, 1),
+    0 0 0.22em rgba(0, 0, 0, 0.95),
+    0 0 0.06em rgba(0, 0, 0, 1),
+    0 0 0.03em rgba(0, 0, 0, 1);
+}
+
+/* El panel ya aporta contraste: con el, la sombra sobra. */
+body.solid .widget,
+body.solid .user-name,
+body.solid .stat-value,
+body.solid .widget-title { text-shadow: 0 0.05em 0.1em rgba(0, 0, 0, 0.6); }
 
 /* ═══════ WIDGET CONTAINER ═══════ */
 .widget {
@@ -25,73 +141,130 @@ body {
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
 }
 
+/* Misma tarjeta que las filas: suelta sobre el juego no habia forma de leerla. */
 .widget-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 0.55em;
+  margin-bottom: 0.35em;
+  padding: 0.3em 0.6em;
+  border-radius: 0.6em;
+  background: rgba(10, 10, 18, 0.9);
+  border: 0.11em solid rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
 }
 
-.widget-icon { font-size: 1.3em; }
+.widget-icon { font-size: 1.25em; line-height: 1; }
 
 .widget-title {
-  font-weight: 700;
-  font-size: 0.95em;
-  letter-spacing: 0.02em;
+  font-weight: 800;
+  font-size: 1.05em;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .widget-badge {
   margin-left: auto;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 0.7em;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.5);
+  background: var(--accent, #7c3aed);
+  padding: 0.2em 0.5em;
+  border-radius: 0.35em;
+  font-size: 0.6em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff;
+  white-space: nowrap;
 }
 
 /* ═══════ LEADERBOARD ═══════ */
 .leaderboard { list-style: none; }
 
+/* Cada puesto es su PROPIA tarjeta, con hueco transparente entre ellas: no hay
+   panel exterior que tape la escena. El puesto lo marca el color del borde. */
 .leaderboard-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  gap: 0.55em;
+  padding: 0.3em 0.55em 0.3em 0.3em;
+  border-radius: 0.6em;
+  /* Relleno bastante opaco: con 0.72 sobre gameplay oscuro la tarjeta y el
+     fondo se confundian y el texto quedaba lavado. La transparencia esta en el
+     HUECO ENTRE tarjetas, no dentro de ellas. */
+  background: rgba(10, 10, 18, 0.9);
+  border: 0.11em solid rgba(255, 255, 255, 0.28);
   transition: all 0.4s ease;
 }
 
-.leaderboard-item:last-child { border-bottom: none; }
+/* Podio: oro, plata y bronce en el borde, y un tinte por ENCIMA de la misma
+   base opaca que las demas filas.
+   OJO: el tinte va como capa aparte, no sustituyendo el fondo. Al ponerlo como
+   un unico gradiente translucido, estas filas quedaban mas transparentes que el
+   resto y el nombre blanco se volvia ilegible sobre el juego. */
+.leaderboard-item.rank-1 {
+  border-color: #ffd700;
+  background:
+    linear-gradient(90deg, rgba(255, 215, 0, 0.22), rgba(255, 215, 0, 0) 55%),
+    rgba(10, 10, 18, 0.92);
+}
+.leaderboard-item.rank-2 {
+  border-color: #9fd0ff;
+  background:
+    linear-gradient(90deg, rgba(159, 208, 255, 0.2), rgba(159, 208, 255, 0) 55%),
+    rgba(10, 10, 18, 0.92);
+}
+.leaderboard-item.rank-3 {
+  border-color: #e8a15c;
+  background:
+    linear-gradient(90deg, rgba(232, 161, 92, 0.2), rgba(232, 161, 92, 0) 55%),
+    rgba(10, 10, 18, 0.92);
+}
+
+/* Puestos aun sin ocupar: se distinguen de los ocupados, pero se LEEN.
+   Con opacity al conjunto se transparentaba tambien el relleno y quedaban
+   ilegibles sobre el juego; se apagan solo con el color del texto. */
+.leaderboard-item.vacio {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.leaderboard-item.vacio .user-name { color: rgba(255, 255, 255, 0.72); }
+.leaderboard-item.vacio .stat-value { color: rgba(255, 255, 255, 0.6); }
+.silueta { opacity: 0.65; }
 
 .rank {
-  width: 28px;
-  height: 28px;
+  width: 1.55em;
+  height: 1.55em;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8em;
-  font-weight: 700;
+  font-size: 0.85em;
+  font-weight: 800;
   flex-shrink: 0;
 }
 
-.rank-1 { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #1a1a2e; }
-.rank-2 { background: linear-gradient(135deg, #c0c0c0, #8e8e93); color: #1a1a2e; }
-.rank-3 { background: linear-gradient(135deg, #cd7f32, #a0522d); color: #fff; }
-.rank-other { background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.5); }
+/* OJO: acotadas a `.rank` (la medalla circular) A PROPOSITO. Las clases
+   rank-1/2/3 tambien van ahora en el <li> de la fila para colorear su borde; sin
+   acotar, este `color` oscuro lo heredaba el nombre del usuario y los puestos 1
+   y 2 quedaban ilegibles (el 3 no, porque su color era blanco). */
+.rank.rank-1 { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #1a1a2e; }
+.rank.rank-2 { background: linear-gradient(135deg, #c0c0c0, #8e8e93); color: #1a1a2e; }
+.rank.rank-3 { background: linear-gradient(135deg, #cd7f32, #a0522d); color: #fff; }
+/* Oscuro por lo mismo que el avatar: tiene que leerse sin fondo detras.
+   Acotada a `.rank` por el mismo motivo que las de arriba. */
+.rank.rank-other { background: rgba(0, 0, 0, 0.5); color: rgba(255, 255, 255, 0.85); }
 
 .user-avatar {
-  width: 32px;
-  height: 32px;
+  width: 2.15em;
+  height: 2.15em;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
+  /* Relleno OSCURO, no claro: sin fondo detras, un circulo blanquecino se
+     desvanece sobre gameplay claro y la inicial queda flotando. */
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-weight: 800;
+  line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8em;
+  font-size: 0.85em;
   flex-shrink: 0;
   overflow: hidden;
 }
@@ -101,8 +274,8 @@ body {
 .user-info { flex: 1; min-width: 0; }
 
 .user-name {
-  font-weight: 600;
-  font-size: 0.85em;
+  font-weight: 700;
+  font-size: 0.92em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -110,18 +283,25 @@ body {
 
 .user-stat {
   font-size: 0.75em;
-  color: rgba(255, 255, 255, 0.4);
+  /* Sin fondo detras, el gris apagado desaparecia sobre gameplay claro.
+     Se baja el peso visual con el tamano, no con la opacidad. */
+  color: rgba(255, 255, 255, 0.82);
 }
 
+/* Va DEBAJO del nombre, dentro de .user-info, no en su propia columna. */
 .stat-value {
-  font-weight: 700;
-  font-size: 0.95em;
-  flex-shrink: 0;
+  font-weight: 800;
+  font-size: 0.92em;
+  line-height: 1.15;
+  /* Cifras de ancho fijo: la columna no baila cuando cambian los numeros. */
+  font-variant-numeric: tabular-nums;
 }
 
-.stat-value.diamonds { color: #a78bfa; }
-.stat-value.likes { color: #ff6b6b; }
-.stat-value.follows { color: #69db7c; }
+/* Tonos claros y saturados: se leen sobre el relleno oscuro de la tarjeta y
+   siguen distinguiendo cada metrica de un vistazo. */
+.stat-value.diamonds { color: #c9b0ff; }
+.stat-value.likes { color: #ff8c8c; }
+.stat-value.follows { color: #8ce6a3; }
 
 /* ═══════ TICKER ═══════ */
 .ticker-bar {

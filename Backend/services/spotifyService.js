@@ -3,6 +3,31 @@
 // User only needs a free Client ID from developer.spotify.com
 
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+// La sesión (refresh token) se guarda en Backend/data/ (ignorado por git) para
+// no tener que volver a autorizar Spotify cada vez que se reinicia la app.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const AUTH_FILE = path.join(__dirname, '..', 'data', 'spotifyAuth.json');
+
+function saveAuth() {
+  try {
+    fs.mkdirSync(path.dirname(AUTH_FILE), { recursive: true });
+    fs.writeFileSync(
+      AUTH_FILE,
+      JSON.stringify({ clientId: spotifyState.clientId, refreshToken: spotifyState.refreshToken }),
+      'utf-8'
+    );
+  } catch (err) {
+    console.warn('🎵 No se pudo guardar la sesión de Spotify:', err.message);
+  }
+}
+
+function clearAuth() {
+  try { fs.rmSync(AUTH_FILE, { force: true }); } catch { /* ignore */ }
+}
 
 let spotifyState = {
   accessToken: null,
@@ -94,9 +119,32 @@ export async function handleCallback(code) {
   spotifyState.expiresAt = Date.now() + data.expires_in * 1000;
   spotifyState.isConnected = true;
   spotifyState.codeVerifier = null;
+  saveAuth();
 
   console.log('🎵 Spotify connected successfully');
   return true;
+}
+
+/**
+ * Restaura la sesión guardada al arrancar el backend (sin volver a autorizar).
+ */
+export async function restoreSpotifySession() {
+  try {
+    if (!fs.existsSync(AUTH_FILE)) return false;
+    const saved = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf-8'));
+    if (!saved?.clientId || !saved?.refreshToken) return false;
+
+    spotifyState.clientId = saved.clientId;
+    spotifyState.refreshToken = saved.refreshToken;
+
+    const ok = await refreshAccessToken();
+    spotifyState.isConnected = ok;
+    console.log(ok ? '🎵 Spotify restaurado desde la sesión guardada' : '🎵 La sesión guardada de Spotify caducó; hay que reconectar');
+    return ok;
+  } catch (err) {
+    console.warn('🎵 No se pudo restaurar Spotify:', err.message);
+    return false;
+  }
 }
 
 /**
@@ -123,7 +171,10 @@ async function refreshAccessToken() {
 
     const data = await response.json();
     spotifyState.accessToken = data.access_token;
-    if (data.refresh_token) spotifyState.refreshToken = data.refresh_token;
+    if (data.refresh_token) {
+      spotifyState.refreshToken = data.refresh_token;
+      saveAuth(); // Spotify puede rotar el refresh token
+    }
     spotifyState.expiresAt = Date.now() + data.expires_in * 1000;
     return true;
   } catch (err) {
@@ -159,11 +210,22 @@ async function spotifyRequest(endpoint, options = {}) {
 
     if (response.status === 204) return {}; // No content (success)
     if (!response.ok) {
-      console.warn(`Spotify API error: ${response.status}`);
+      // 404 NO_ACTIVE_DEVICE = Spotify cerrado/sin reproducir · 403 = falta Premium
+      let detail = '';
+      try { detail = (await response.text()).slice(0, 200); } catch { /* ignore */ }
+      console.warn(`🎵 Spotify API error ${response.status} en ${options.method || 'GET'} ${endpoint.split('?')[0]}: ${detail}`);
       return null;
     }
 
-    return await response.json();
+    // Algunos endpoints (p. ej. añadir a la cola) responden 200 con un cuerpo que
+    // no es JSON. Eso es un éxito, no un error.
+    const text = await response.text();
+    if (!text) return {};
+    try {
+      return JSON.parse(text);
+    } catch {
+      return {};
+    }
   } catch (err) {
     console.error('Spotify request error:', err);
     return null;
@@ -204,10 +266,34 @@ export async function searchAndPlay(query) {
 
   const track = searchResult.tracks.items[0];
 
-  await spotifyRequest('/me/player/play', {
+  const played = await spotifyRequest('/me/player/play', {
     method: 'PUT',
     body: JSON.stringify({ uris: [track.uri] }),
   });
+  if (!played) return { error: true };
+
+  return {
+    name: track.name,
+    artist: track.artists.map(a => a.name).join(', '),
+    albumArt: track.album.images[0]?.url || null,
+  };
+}
+
+/**
+ * Search for a track and add it to the playback queue (does not interrupt
+ * what is playing). Returns the track info, null if nothing was found, or
+ * { error } if Spotify refused the request (no active device, no Premium...).
+ */
+export async function searchAndQueue(query) {
+  const searchResult = await spotifyRequest(`/search?q=${encodeURIComponent(query)}&type=track&limit=1`);
+  if (!searchResult?.tracks?.items?.length) return null;
+
+  const track = searchResult.tracks.items[0];
+
+  const queued = await spotifyRequest(`/me/player/queue?uri=${encodeURIComponent(track.uri)}`, {
+    method: 'POST',
+  });
+  if (!queued) return { error: true };
 
   return {
     name: track.name,
@@ -265,5 +351,6 @@ export function disconnectSpotify() {
     isConnected: false,
     currentTrack: null,
   };
+  clearAuth();
   console.log('🎵 Spotify disconnected');
 }

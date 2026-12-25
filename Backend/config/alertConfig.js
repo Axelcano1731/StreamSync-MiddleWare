@@ -132,6 +132,36 @@ const DEFAULT_CONFIG = {
       fansClub: false,
     },
   },
+  // Comandos de música del chat (Spotify). Cada comando tiene su propio permiso:
+  // `enabled` lo enciende/apaga; entra quien cumpla `audience` (todos o grupos)
+  // O esté en `allowedUsers` (lista de @usuarios, sin distinguir mayúsculas).
+  musicCommands: {
+    // !pedir / !sr — añade a la cola sin cortar lo que suena.
+    request: {
+      enabled: true,
+      cooldownSec: 30,
+      audience: { everyone: true, moderators: false, subscribers: false, followers: false, fansClub: false },
+      allowedUsers: [],
+    },
+    // !play — reproduce YA (corta la canción actual). Apagado por defecto.
+    play: {
+      enabled: false,
+      audience: { everyone: false, moderators: true, subscribers: false, followers: false, fansClub: false },
+      allowedUsers: [],
+    },
+    // !skip — salta la canción. Apagado por defecto.
+    skip: {
+      enabled: false,
+      audience: { everyone: false, moderators: true, subscribers: false, followers: false, fansClub: false },
+      allowedUsers: [],
+    },
+    // !song / !np — muestra qué suena.
+    nowPlaying: {
+      enabled: true,
+      audience: { everyone: true, moderators: false, subscribers: false, followers: false, fansClub: false },
+      allowedUsers: [],
+    },
+  },
   overlay: {
     position: 'top-right',
     maxAlerts: 3,

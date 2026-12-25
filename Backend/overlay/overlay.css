@@ -13,11 +13,13 @@
   box-sizing: border-box;
 }
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+/* Sin dependencias externas: el navegador de TikTok LIVE Studio no resuelve
+   hosts externos, y un @import es bloqueante -> la hoja se queda colgada y el
+   overlay sale en blanco. Misma razon por la que socket.io se sirve local. */
 
 body {
   background: transparent;
-  font-family: 'Inter', sans-serif;
+  font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
   overflow: hidden;
   width: 100vw;
   height: 100vh;

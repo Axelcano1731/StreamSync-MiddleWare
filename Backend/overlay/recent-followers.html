@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <title>StreamSync — Seguidores Recientes</title>
-  <link rel="stylesheet" href="widgets.css" />
+  <!-- ?v= sube cada vez que cambia el diseno: el navegador de TTLS cachea el CSS
+       y sin esto seguia pintando el estilo viejo (panel oscuro con borde morado). -->
+  <link rel="stylesheet" href="widgets.css?v=4" />
+  <!-- Hasta 8 filas (MAX_FOLLOWERS): letra y fila mas pequenas para que quepan. -->
+  <style> body { --alto-fuente: 4.1vh; --fila-max: 2.7em; } </style>
 </head>
 <body>
   <div class="widget" id="widget" style="top: 20px; left: 20px; width: 280px;">
@@ -14,6 +18,15 @@
     <div class="follower-list" id="follower-list"></div>
   </div>
 
+  <script>
+    // Por defecto la tarjeta rellena la fuente y lleva fondo opaco (ver
+    // widgets.css). Estos parametros solo sirven para volver al aspecto antiguo.
+    (function () {
+      const p = new URLSearchParams(location.search);
+      if (p.get('fill') === '0') document.body.classList.add('no-fill');
+      if (p.get('solid') === '1') document.body.classList.add('solid');
+    })();
+  </script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="recent-followers.js"></script>
 </body>

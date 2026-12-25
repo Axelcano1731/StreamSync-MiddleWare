@@ -2,6 +2,7 @@ import React from "react";
 
 const NAV_ITEMS = [
   { key: "dashboard", icon: "📊", label: "Dashboard" },
+  { key: "kick", icon: "🟢", label: "Kick" },
   { key: "chat", icon: "💬", label: "Chat" },
   { key: "stickers", icon: "🔊", label: "Sticker Sounds" },
   { key: "alerts", icon: "🔔", label: "Alertas" },

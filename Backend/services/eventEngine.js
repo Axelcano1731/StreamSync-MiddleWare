@@ -1,5 +1,5 @@
 import { getConfig } from '../config/alertConfig.js';
-import { searchAndPlay, skipTrack, getCurrentTrack, getSpotifyStatus } from './spotifyService.js';
+import { searchAndPlay, searchAndQueue, skipTrack, getCurrentTrack, getSpotifyStatus } from './spotifyService.js';
 import { dispatchWebhooks } from './webhookService.js';
 import { handleMinecraftActions } from './minecraftActionsService.js';
 import { handleEvent as handleAvatarBattle } from './avatarBattleService.js';
@@ -22,6 +22,7 @@ const SPAM_THRESHOLD = 10;
 
 const commandCooldown = new Map();
 const COMMAND_COOLDOWN = 3000;
+const songRequestCooldown = new Map(); // usuario -> timestamp de su última petición
 
 const PREVIEW_EVENT_DATA = {
   gift: {
@@ -191,6 +192,7 @@ function applyTemplate(template, context, fallback) {
 }
 
 function emitChatResponse(message) {
+  console.log(`🤖 [CMD] ${message}`);
   if (ioRef) {
     ioRef.emit('chatResponse', { message, timestamp: Date.now() });
   }
@@ -251,6 +253,21 @@ function createAlertEvent(eventType, data, alertConfig, meta = {}) {
   };
 }
 
+const normalizeUser = (u) => String(u ?? '').trim().replace(/^@/, '').toLowerCase();
+
+// ¿Puede este usuario usar el comando de música `key` (request/play/skip/nowPlaying)?
+// Debe estar encendido y el usuario entrar por grupo (todos/mods/subs/...) o por
+// estar en la lista de usuarios permitidos.
+function canUseMusicCommand(data, key) {
+  const cmd = getConfig().musicCommands?.[key];
+  if (!cmd?.enabled) return false;
+
+  const uid = normalizeUser(data.uniqueId);
+  if (uid && (cmd.allowedUsers || []).some((u) => normalizeUser(u) === uid)) return true;
+
+  return passesTTSAudience(data, cmd.audience);
+}
+
 async function processChatCommand(data) {
   const comment = (data.comment || '').trim();
   if (!comment.startsWith('!')) return false;
@@ -263,8 +280,56 @@ async function processChatCommand(data) {
   if (isOnCooldown(userId)) return true;
 
   switch (command) {
+    // Peticiones de la audiencia: añade a la cola de Spotify sin cortar la
+    // canción actual. Un pedido por usuario cada `cooldownSec` segundos.
+    case '!pedir':
+    case '!sr': {
+      if (!canUseMusicCommand(data, 'request')) {
+        emitChatResponse(`@${userId} no tiene permiso para pedir canciones (${command})`);
+        return true;
+      }
+
+      if (!args) {
+        emitChatResponse(`@${userId} usa: !pedir <nombre de canción>`);
+        return true;
+      }
+
+      if (!getSpotifyStatus().isConnected) {
+        emitChatResponse(`@${userId} Spotify no está conectado`);
+        return true;
+      }
+
+      const requestCooldownMs = Math.max(0, Number(getConfig().musicCommands?.request?.cooldownSec ?? 30)) * 1000;
+      const lastRequest = songRequestCooldown.get(userId);
+      if (lastRequest && Date.now() - lastRequest < requestCooldownMs) {
+        const wait = Math.ceil((requestCooldownMs - (Date.now() - lastRequest)) / 1000);
+        emitChatResponse(`@${userId} espera ${wait}s para pedir otra canción`);
+        return true;
+      }
+
+      try {
+        const track = await searchAndQueue(args);
+        if (!track) {
+          emitChatResponse(`@${userId} no encontró: ${args}`);
+        } else if (track.error) {
+          emitChatResponse(`@${userId} no se pudo añadir: falla el Spotify del streamer (sin dispositivo activo o sin Premium)`);
+        } else {
+          songRequestCooldown.set(userId, Date.now());
+          emitChatResponse(`@${userId} añadió a la cola: ${track.name} - ${track.artist}`);
+        }
+      } catch {
+        emitChatResponse(`@${userId} no pudo añadir la canción`);
+      }
+      return true;
+    }
+
     case '!play':
     case '!reproducir': {
+      if (!canUseMusicCommand(data, 'play')) {
+        emitChatResponse(`@${userId} no tiene permiso para usar ${command}`);
+        return true;
+      }
+
       if (!args) {
         emitChatResponse(`@${userId} usa: !play <nombre de canción>`);
         return true;
@@ -278,7 +343,9 @@ async function processChatCommand(data) {
 
       try {
         const track = await searchAndPlay(args);
-        if (track) {
+        if (track?.error) {
+          emitChatResponse(`@${userId} no se pudo reproducir: falla el Spotify del streamer (sin dispositivo activo o sin Premium)`);
+        } else if (track) {
           emitChatResponse(`@${userId} puso: ${track.name} - ${track.artist}`);
           broadcastNowPlaying();
         } else {
@@ -293,6 +360,8 @@ async function processChatCommand(data) {
     case '!song':
     case '!cancion':
     case '!np': {
+      if (!canUseMusicCommand(data, 'nowPlaying')) return true;
+
       const status = getSpotifyStatus();
       if (!status.isConnected) {
         emitChatResponse(`@${userId} Spotify no está conectado`);
@@ -310,6 +379,11 @@ async function processChatCommand(data) {
 
     case '!skip':
     case '!saltar': {
+      if (!canUseMusicCommand(data, 'skip')) {
+        emitChatResponse(`@${userId} no tiene permiso para usar ${command}`);
+        return true;
+      }
+
       const status = getSpotifyStatus();
       if (!status.isConnected) {
         emitChatResponse(`@${userId} Spotify no está conectado`);
@@ -391,7 +465,10 @@ export function processEvent(eventType, data) {
     console.warn('Error en entradas de superfans:', err.message);
   }
 
-  if (!alertConfig.enabled) return;
+  if (!alertConfig.enabled) {
+    if (eventType === 'chat') console.log('🔇 [TTS] alerta de chat desactivada en la config');
+    return;
+  }
 
   if (eventType === 'gift' && alertConfig.minDiamonds > 0) {
     const diamonds = data.diamondCount || 0;
@@ -406,6 +483,9 @@ export function processEvent(eventType, data) {
     const ttsEvent = buildTTSEvent(eventType, data, config.tts);
     if (ttsEvent && ioRef) {
       ioRef.emit('tts', ttsEvent);
+      if (eventType === 'chat') console.log(`🔊 [TTS] ${data.platform || 'tiktok'} ${userId}: ${ttsEvent.text}`);
+    } else if (eventType === 'chat') {
+      console.log(`🔇 [TTS] omitido (${data.platform || 'tiktok'} ${userId}): comando, filtro de audiencia o texto vacío`);
     }
   }
 }

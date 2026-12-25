@@ -19,6 +19,33 @@ export const ALERT_EVENT_TYPES = ['gift', 'follow', 'share', 'like', 'subscribe'
 let ioRef = null;
 const lastFired = {}; // cooldown por evento
 
+// Eventos que por defecto solo disparan UNA VEZ POR PERSONA Y DIRECTO.
+// TikTok reemite 'follow' cada vez que alguien te sigue, asi que dejar de seguir
+// y volver a seguir hace sonar la alerta otra vez; una sola persona puede
+// repetirlo indefinidamente. Se puede desactivar por evento con
+// `oncePerUser: false` en alertMedia.json.
+const ONCE_PER_USER_DEFAULT = { follow: true };
+
+// clave de alerta -> Set de uniqueId que ya la dispararon en este directo.
+let firedUsers = new Map();
+let currentSessionId = null;
+
+function oncePerUserEnabled(key, media) {
+  return typeof media.oncePerUser === 'boolean'
+    ? media.oncePerUser
+    : !!ONCE_PER_USER_DEFAULT[key];
+}
+
+// Llamado al conectar a un directo. Solo limpia si es un directo DISTINTO: las
+// reconexiones automaticas mantienen el mismo roomId, y no deben devolverle el
+// derecho a sonar a quien ya disparo la alerta en este mismo directo.
+export function startAlertSession(sessionId) {
+  const id = sessionId == null ? null : String(sessionId);
+  if (id !== null && id === currentSessionId) return;
+  currentSessionId = id;
+  firedUsers = new Map();
+}
+
 export function initAlertMedia(io) {
   ioRef = io;
 }
@@ -145,6 +172,22 @@ export function handleAlertEvent(eventType, data = {}) {
     const min = Number(media.minDiamonds) || 0;
     const dia = Number(data.diamondCount) || 0;
     if (min > 0 && dia < min) return;
+  }
+
+  // Una vez por persona y directo (por defecto en 'follow'). Va ANTES del
+  // cooldown para que un re-follow bloqueado no consuma la ventana de nadie.
+  if (oncePerUserEnabled(key, media)) {
+    const user = String(data.uniqueId || '').trim().toLowerCase();
+    // Sin usuario identificable no se puede deduplicar: se deja pasar.
+    if (user) {
+      let seen = firedUsers.get(key);
+      if (!seen) {
+        seen = new Set();
+        firedUsers.set(key, seen);
+      }
+      if (seen.has(user)) return;
+      seen.add(user);
+    }
   }
 
   // Cooldown por clave (anti-spam del lado servidor; like/join disparan mucho).

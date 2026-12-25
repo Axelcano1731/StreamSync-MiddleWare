@@ -12,6 +12,7 @@ import {
 import { processEvent, resetGoalProgress } from "../services/eventEngine.js";
 import { trackEvent, startSession, endSession } from "../services/statsTracker.js";
 import { getStickerSoundForGift } from "../services/stickerSoundService.js";
+import { startAlertSession } from "../services/alertMediaService.js";
 
 // Profile picture cache — persists across events so chat can use pics from gift/follow/member
 const profilePicCache = new Map();
@@ -163,6 +164,10 @@ export async function connectToTikTok(username, io, isReconnect = false) {
       reconnectAttempts = 0; // Reset on successful connect
       await refreshAvailableGifts();
       startSession(username);
+      // Reinicia las alertas de "una vez por persona" solo si es OTRO directo:
+      // se compara por roomId, asi una reconexion no permite que a alguien le
+      // vuelva a sonar la alerta de seguimiento.
+      startAlertSession(state.roomId);
       resetGoalProgress();
       io.emit("status", { status: "online", username, roomId: state.roomId });
     });

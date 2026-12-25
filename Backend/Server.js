@@ -13,6 +13,7 @@ import gameActionsRoutes from './routes/gameActionsRoutes.js';
 import ttsRoutes from './routes/ttsRoutes.js';
 import { processEvent } from './services/eventEngine.js';
 import { controlBattle } from './services/avatarBattleService.js';
+import { restoreSpotifySession } from './services/spotifyService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,9 +47,20 @@ function createApp() {
   // más que una imagen de alerta, por eso 100 MB (permite archivos de ~75 MB).
   app.use(express.json({ limit: '100mb' }));
 
-  app.use('/overlay', express.static(path.join(__dirname, 'overlay')));
+  // Sin cache en overlays y juegos: el navegador de TikTok LIVE Studio se queda
+  // con la copia vieja del CSS/JS y los cambios no se ven hasta reiniciarlo
+  // entero. Son ficheros locales y diminutos, asi que no cachear no cuesta nada.
+  const sinCache = {
+    setHeaders(res) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    },
+  };
+
+  app.use('/overlay', express.static(path.join(__dirname, 'overlay'), sinCache));
   app.use('/sounds', express.static(path.join(__dirname, 'sounds')));
-  app.use('/games', express.static(path.join(__dirname, '..', 'games')));
+  app.use('/games', express.static(path.join(__dirname, '..', 'games'), sinCache));
 
   app.use('/api/spotify', spotifyRoutes);
   app.use('/api/sticker-sounds', stickerSoundsRoutes);
@@ -74,6 +86,26 @@ function createApp() {
       };
       if (ioInstance) ioInstance.emit('gift', eventData);
       processEvent('gift', eventData);
+      res.json({ ok: true, simulated: eventData });
+    });
+
+    // Simula un comentario de chat (para probar comandos como !pedir sin chat real).
+    // /test/chat?u=usuario&c=!pedir%20bad%20bunny&mod=1&sub=1&fol=1&fan=3
+    app.get('/test/chat', (req, res) => {
+      const eventData = {
+        uniqueId: req.query.u || 'tester',
+        comment: req.query.c || '',
+        profilePic: null,
+        stickers: [],
+        isModerator: req.query.mod === '1',
+        isSubscriber: req.query.sub === '1',
+        isFollower: req.query.fol === '1',
+        followRole: req.query.fol === '1' ? 1 : 0,
+        topFanLevel: parseInt(req.query.fan || '0', 10) || 0,
+        badges: [],
+      };
+      if (ioInstance) ioInstance.emit('chat', eventData);
+      processEvent('chat', eventData);
       res.json({ ok: true, simulated: eventData });
     });
 
@@ -119,6 +151,9 @@ export async function startBackendServer({ port = DEFAULT_PORT } = {}) {
   });
 
   socketHandler(ioInstance);
+
+  // Recupera la sesión de Spotify guardada (no bloquea el arranque).
+  restoreSpotifySession().catch(() => {});
 
   let currentPort = port;
 

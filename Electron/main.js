@@ -85,8 +85,21 @@ async function setupAutoUpdater() {
     return;
   }
 
-  // Dynamic import so electron-updater is loaded after app is ready
-  const { autoUpdater } = await import('electron-updater');
+  // Dynamic import so electron-updater is loaded after app is ready.
+  // electron-updater is CommonJS, so Node may expose its exports under `default`.
+  let autoUpdater;
+  try {
+    const updaterModule = await import('electron-updater');
+    autoUpdater = updaterModule.autoUpdater ?? updaterModule.default?.autoUpdater;
+  } catch (error) {
+    console.error('❌ No se pudo cargar electron-updater:', error);
+    return;
+  }
+
+  if (!autoUpdater) {
+    console.error('❌ electron-updater no exportó autoUpdater; se continúa sin buscar actualizaciones.');
+    return;
+  }
 
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -127,7 +140,9 @@ async function setupAutoUpdater() {
     }
   });
 
-  autoUpdater.checkForUpdatesAndNotify();
+  autoUpdater.checkForUpdatesAndNotify().catch((error) => {
+    console.error('❌ No se pudo verificar actualizaciones:', error);
+  });
 
   clearInterval(updateInterval);
   updateInterval = setInterval(() => {
