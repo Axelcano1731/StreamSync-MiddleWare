@@ -31,6 +31,8 @@ import { canCommand, isLocalFileOrigin, NO_PERMISSION } from '../services/access
 import { getPreparar, openPrograms, updatePrograms, noteAlertPage } from '../services/preparar.js';
 import { getLivesDir } from '../services/liveRecorder.js';
 import { listLives, getLive, updateLiveNote, exportLivesCsv } from '../services/misLives.js';
+import { getMomentos, exportMomentosCsv } from '../services/mejoresMomentos.js';
+import { setRecordingsFolder } from '../services/grabaciones.js';
 import { onStickerLibraryChange, countNewWithoutSound } from '../services/stickerLibrary.js';
 import { simulate, stopSimulation, getSimulationStatus } from '../services/simulator.js';
 import { initRemoteButtons, buttonsInfo, changeButtonsKey, getAlertControlState, runAction } from '../services/remoteButtons.js';
@@ -490,6 +492,25 @@ export default function socketHandler(io) {
     on('exportarMisLives', async (arg1, arg2) => {
       const { callback } = resolveCallback(arg1, arg2);
       const result = await exportLivesCsv();
+      if (callback) callback(result);
+    });
+
+    // Mejores momentos de un LIVE, con el minuto de la grabación.
+    on('verMomentos', async (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = await getMomentos(typeof payload === 'string' ? payload : payload?.id);
+      if (callback) callback(result);
+    });
+
+    on('exportarMomentos', async (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = await exportMomentosCsv(typeof payload === 'string' ? payload : payload?.id);
+      if (callback) callback(result);
+    });
+
+    on('updateCarpetaGrabaciones', (arg1, arg2) => {
+      const { payload, callback } = resolveCallback(arg1, arg2);
+      const result = setRecordingsFolder(typeof payload === 'string' ? payload : payload?.carpeta);
       if (callback) callback(result);
     });
 

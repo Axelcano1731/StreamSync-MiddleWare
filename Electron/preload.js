@@ -10,4 +10,6 @@ contextBridge.exposeInMainWorld('streamsync', {
   abrirCarpetaLives: () => ipcRenderer.invoke('abrir-carpeta-lives'),
   // «Preparar directo»: elegir un programa (.exe o acceso directo). { ruta, destino } o null.
   elegirPrograma: () => ipcRenderer.invoke('elegir-programa'),
+  // «Mis LIVE»: elegir una carpeta (la de tus grabaciones). Ruta o null.
+  elegirCarpeta: (titulo) => ipcRenderer.invoke('elegir-carpeta', titulo),
 });

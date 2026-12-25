@@ -297,6 +297,15 @@ ipcMain.handle('elegir-programa', async () => {
   return { ruta, destino };
 });
 
+// «Mis LIVE»: elegir una carpeta (por ejemplo, la de tus grabaciones).
+ipcMain.handle('elegir-carpeta', async (_event, titulo) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: typeof titulo === 'string' && titulo ? titulo.slice(0, 120) : 'Elige una carpeta',
+    properties: ['openDirectory'],
+  });
+  return result.canceled ? null : result.filePaths[0] || null;
+});
+
 // Botón «Abrir carpeta de mis LIVE»: abre en el Explorador la carpeta donde se
 // guarda cada LIVE (una subcarpeta por LIVE, con eventos.csv y minutos.csv).
 ipcMain.handle('abrir-carpeta-lives', async () => {

@@ -36,6 +36,19 @@ function load() {
   return saved;
 }
 
+// Otros ajustes de «Mis LIVE» (por ejemplo, la carpeta de grabaciones).
+export function getMisLivesSetting(key) {
+  return load()[key];
+}
+
+export function updateMisLivesSetting(key, value) {
+  const state = load();
+  const next = { ...state, [key]: value };
+  writeJson(FILE, next);
+  saved = next;
+  return value;
+}
+
 // Solo para pruebas.
 export function _forgetForTests() {
   saved = null;

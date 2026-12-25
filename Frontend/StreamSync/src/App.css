@@ -2665,3 +2665,80 @@ button.alert-config-card {
 .lives-etiqueta .btn {
   width: auto;
 }
+
+.lives-seccion {
+  margin: 18px 0 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-weight: 600;
+}
+
+.momentos-carpeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.momentos-carpeta code {
+  color: var(--text-primary);
+}
+
+.momentos-aviso {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-yellow-soft);
+  color: var(--color-yellow);
+  font-size: 13px;
+}
+
+.momentos-lista {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+.momento {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.momento-icono {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.momento-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.momento-titulo {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.momento-que {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.momento-grab {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.momento-sin {
+  color: var(--text-muted);
+}
+
+.momento-accion .btn {
+  width: auto;
+}

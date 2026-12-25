@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import socket from "../services/socketService";
 import { avisar } from "../services/avisos";
 import GraficaMinutos from "./GraficaMinutos";
+import MejoresMomentos from "./MejoresMomentos";
 import { METRICAS, SERIES, comparar, duracionTexto, fechaTexto, numero, porEtiqueta } from "../services/misLives";
 
 const COLOR_A = "var(--viz-1)";
@@ -132,10 +133,26 @@ function TablaMinutos({ minutos }) {
 function Detalle({ detalle, etiquetas, alGuardar }) {
   const [serie, setSerie] = useState("espectadores");
   const [verTabla, setVerTabla] = useState(false);
+  const [momentos, setMomentos] = useState(null);
+  const [vuelta, setVuelta] = useState(0);
   const l = detalle.resumen;
+
+  useEffect(() => {
+    let vigente = true;
+    setMomentos(null);
+    pedir("verMomentos", l.id).then((res) => {
+      if (!vigente) return;
+      if (res?.ok) setMomentos(res);
+      else avisar(res?.error || "No se pudieron buscar los mejores momentos.", "error", "lives-momentos");
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [l.id, detalle, vuelta]);
+
   const nombreSerie = SERIES.find((s) => s.clave === serie)?.nombre;
   const series = [{ nombre: nombreSerie, color: COLOR_A, puntos: detalle.minutos.map((m) => ({ minuto: m.minuto, valor: m[serie] })) }];
-  const marcas = (detalle.momentos || []).filter((m) => m.minuto != null).map((m) => ({ minuto: m.minuto, texto: m.nota || `Momento marcado (minuto ${m.minuto})` }));
+  const marcas = (momentos?.momentos || []).filter((m) => m.minuto != null).map((m) => ({ minuto: m.minuto, texto: `${m.tipo === "marcado" ? "Lo marcaste" : "Pico"}: ${m.quepaso}` }));
 
   return (
     <div className="panel">
@@ -158,12 +175,14 @@ function Detalle({ detalle, etiquetas, alGuardar }) {
       <ElegirSerie serie={serie} setSerie={setSerie} />
       <div className="lives-grafica-titulo">{nombreSerie} por minuto</div>
       <GraficaMinutos series={series} titulo={`${nombreSerie} por minuto`} marcas={marcas} />
-      {marcas.length > 0 && <div className="sim-hint">Las líneas punteadas son los momentos que marcaste.</div>}
+      {marcas.length > 0 && <div className="sim-hint">Las líneas punteadas son los mejores momentos (abajo está la lista).</div>}
       <button className="btn btn-chico" onClick={() => setVerTabla((v) => !v)}>
         {verTabla ? "Ocultar los números por minuto" : "Ver los números por minuto"}
       </button>
       {verTabla && <TablaMinutos minutos={detalle.minutos} />}
       <EditorEtiqueta live={l} etiquetas={etiquetas} alGuardar={alGuardar} />
+      <div className="lives-seccion">⭐ Mejores momentos</div>
+      <MejoresMomentos datos={momentos} pedir={pedir} alCambiarCarpeta={() => setVuelta((v) => v + 1)} />
     </div>
   );
 }
