@@ -119,6 +119,7 @@ const conn = {
   attempt: 0, // reintentos seguidos (para alargar la pausa)
   timer: null,
   lastStatus: { status: 'offline' },
+  inLive: false, // TikTok confirmó que estás en vivo y el LIVE no ha terminado
 };
 
 // Conexiones que ya no valen (reemplazadas o cerradas a propósito): no deben
@@ -142,6 +143,17 @@ function setStatus(status, extra = {}) {
 
 export function getConnectionStatus() {
   return conn.lastStatus;
+}
+
+// ¿Hay un LIVE en curso? La app de escritorio lo pregunta para no ofrecer
+// reiniciar (actualización) en pleno directo. Cuenta también una caída a
+// mitad del LIVE (reconectando o reintentando), no solo «conectada».
+export function isLiveInProgress() {
+  const { status } = conn.lastStatus;
+  if (status === 'online' || status === 'reconnecting' || status === 'connecting') return true;
+  // Reintentando tras una caída: solo si TikTok ya había dicho que estabas
+  // en vivo (un usuario mal escrito antes de empezar no cuenta).
+  return status === 'error' && conn.wanted && conn.inLive;
 }
 
 function clearTimer() {
@@ -197,6 +209,7 @@ export function classifyError(err, username = conn.username) {
 
 function waitForLive() {
   conn.attempt = 0;
+  conn.inLive = false;
   setStatus('waiting', { message: 'Esperando a que salgas en vivo', nextCheckMs: timing.waitMs });
   later(attempt, timing.waitMs);
 }
@@ -236,6 +249,7 @@ async function attempt() {
     return;
   }
 
+  conn.inLive = true;
   attachEventHandlers(connection, conn.io, isStale);
   setStatus('connecting', { message: 'Conectando con tu LIVE…' });
   try {
@@ -251,6 +265,7 @@ export async function connectToTikTok(username, io) {
   if (!clean) return;
   console.log(`🆕 Solicitando conexión a @${clean}`);
   conn.io = io || conn.io;
+  if (clean !== conn.username) conn.inLive = false;
   conn.username = clean;
   conn.wanted = true;
   conn.attempt = 0;
@@ -273,6 +288,7 @@ export function startAutoConnect(io) {
 // Desconectar a propósito (botón del panel): deja de esperar y de reintentar.
 export function disconnectFromTikTok() {
   conn.wanted = false;
+  conn.inLive = false;
   conn.attempt = 0;
   clearTimer();
   retireCurrent();

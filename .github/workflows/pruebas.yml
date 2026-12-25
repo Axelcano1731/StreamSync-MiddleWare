@@ -38,6 +38,11 @@ jobs:
         # (lo usan las pruebas para hablar con el servidor como lo hace el panel).
         run: node --experimental-websocket --test --test-concurrency=1 --import ./test/helpers/quiet.js test/*.test.js
 
+      # No necesita instalar nada (no usa librerías).
+      - name: Pruebas de la app de escritorio (no reiniciar en vivo)
+        working-directory: Electron
+        run: node --test test/updateOffer.test.js
+
   panel:
     name: Panel (compila)
     runs-on: windows-latest

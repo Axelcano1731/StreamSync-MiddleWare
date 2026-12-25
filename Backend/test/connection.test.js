@@ -211,3 +211,43 @@ test('el usuario y "Conectar sola" quedan guardados en los ajustes', () => {
   assert.deepEqual(controller.getTikTokSettings(), { username: 'otro_usuario', autoConnect: false });
   controller.updateTikTokSettings({ username: 'axelgp', autoConnect: true });
 });
+
+// Tarea 1.10: la app no ofrece reiniciar para actualizarse en pleno LIVE.
+// Para eso pregunta si hay un LIVE en curso, contando también las caídas.
+test('sabe si hay un LIVE en curso (también durante una caída), para no reiniciar en vivo', async () => {
+  const live = useLive({ isLive: false });
+  controller.connectToTikTok('axelgp', io);
+  assert.ok(await waitFor(() => lastStatus()?.status === 'waiting'));
+  assert.equal(controller.isLiveInProgress(), false, 'esperando el LIVE: no está en vivo');
+
+  live.isLive = true;
+  assert.ok(await waitFor(() => lastStatus()?.status === 'online'));
+  assert.equal(controller.isLiveInProgress(), true, 'conectada: en vivo');
+
+  // Se cae el internet a mitad del LIVE: sigue contando como en vivo.
+  live.connectError = new Error('Websocket connection failed, Error: 503');
+  live.drop();
+  assert.equal(controller.isLiveInProgress(), true, 'reconectando: en vivo');
+  assert.ok(await waitFor(() => lastStatus()?.status === 'error'));
+  assert.equal(controller.isLiveInProgress(), true, 'reintentando tras una caída: en vivo');
+  live.connectError = null;
+  assert.ok(await waitFor(() => lastStatus()?.status === 'online'));
+
+  // Termina el LIVE: ya no está en vivo.
+  live.end();
+  assert.equal(controller.isLiveInProgress(), false, 'terminó: no está en vivo');
+
+  // Desconectar a propósito: tampoco.
+  live.isLive = true;
+  assert.ok(await waitFor(() => lastStatus()?.status === 'online'));
+  controller.disconnectFromTikTok();
+  assert.equal(controller.isLiveInProgress(), false, 'desconectada: no está en vivo');
+});
+
+test('un error antes de empezar (usuario mal escrito) no cuenta como LIVE en curso', async () => {
+  const live = useLive({ isLive: true });
+  live.fetchError = new Error('InvalidResponseError: API Error 19881007 (user_not_found)');
+  controller.connectToTikTok('noexiste', io);
+  assert.ok(await waitFor(() => lastStatus()?.status === 'error'));
+  assert.equal(controller.isLiveInProgress(), false);
+});

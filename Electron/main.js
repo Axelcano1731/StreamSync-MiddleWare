@@ -3,11 +3,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
+const { createUpdateOffer } = require('./updateOffer');
 
 let mainWindow = null;
 let backendController = null;
 let backendModule = null;
 let updateInterval = null;
+let stopUpdateOffer = () => {};
 
 const isDev = process.env.NODE_ENV === 'development' || !app.isPackaged;
 
@@ -150,23 +152,50 @@ async function setupAutoUpdater() {
     console.log(`⬇️ Descargando update: ${Math.round(progress.percent)}%`);
   });
 
-  autoUpdater.on('update-downloaded', async (info) => {
-    const { response } = await dialog.showMessageBox({
-      type: 'info',
-      buttons: ['Reiniciar ahora', 'Después'],
-      defaultId: 0,
-      cancelId: 1,
-      title: 'Actualización lista',
-      message: `La versión ${info.version} ya se descargó.`,
-      detail: 'StreamSync puede reiniciarse ahora para instalar la actualización.',
-    });
+  // Nunca se ofrece reiniciar durante un LIVE (antes salía la ventana con
+  // «Reiniciar ahora» marcado aunque estuvieras en vivo). Si estás en vivo se
+  // vuelve a mirar cada minuto; si no, se instala sola al cerrar StreamSync.
+  const updateOffer = createUpdateOffer({
+    isLive: () => Boolean(backendModule?.isLiveInProgress?.()),
+    ask: async (info) => {
+      const options = {
+        type: 'info',
+        buttons: ['Después', 'Reiniciar ahora'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Actualización lista',
+        message: `La versión ${info.version} ya se descargó.`,
+        detail: 'Puedes reiniciar StreamSync ahora para instalarla, o se instalará sola cuando la cierres.',
+      };
+      const { response } = mainWindow && !mainWindow.isDestroyed()
+        ? await dialog.showMessageBox(mainWindow, options)
+        : await dialog.showMessageBox(options);
+      return response === 1;
+    },
+    install: () => autoUpdater.quitAndInstall(),
+    onBlocked: () => {
+      const options = {
+        type: 'info',
+        buttons: ['Entendido'],
+        title: 'Estás en vivo',
+        message: 'No se reinicia durante el LIVE.',
+        detail: 'La actualización se instalará cuando cierres StreamSync.',
+      };
+      if (mainWindow && !mainWindow.isDestroyed()) dialog.showMessageBox(mainWindow, options);
+      else dialog.showMessageBox(options);
+    },
+  });
+  stopUpdateOffer = () => updateOffer.stop();
 
-    if (response === 0) {
-      autoUpdater.quitAndInstall();
-    }
+  autoUpdater.on('update-downloaded', (info) => {
+    updateOffer.downloaded(info).catch((error) => {
+      console.error('❌ Error al ofrecer la actualización:', error);
+    });
   });
 
-  autoUpdater.checkForUpdatesAndNotify().catch((error) => {
+  // checkForUpdates (sin «AndNotify»): el aviso de Windows de electron-updater
+  // sale en inglés y aparece en pantalla; el nuestro es la ventana de arriba.
+  autoUpdater.checkForUpdates().catch((error) => {
     console.error('❌ No se pudo verificar actualizaciones:', error);
   });
 
@@ -264,6 +293,7 @@ if (isFirstInstance) app.whenReady().then(initializeApp);
 
 app.on('window-all-closed', async () => {
   clearInterval(updateInterval);
+  stopUpdateOffer();
 
   if (process.platform !== 'darwin') {
     await stopBackend();
@@ -273,6 +303,7 @@ app.on('window-all-closed', async () => {
 
 app.on('before-quit', async () => {
   clearInterval(updateInterval);
+  stopUpdateOffer();
   await stopBackend();
 });
 

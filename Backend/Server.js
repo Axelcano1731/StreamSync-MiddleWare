@@ -35,6 +35,10 @@ import {
 } from './services/access.js';
 import { isPortAnswering, portBusyError } from './services/portCheck.js';
 
+// La app de escritorio pregunta si hay un LIVE en curso: no ofrece reiniciar
+// (para actualizarse) en pleno directo.
+export { isLiveInProgress } from './controllers/tiktokController.js';
+
 const warnBlocked = (origin) => noteBlockedOrigin(origin, (message) => addNotice('warn', message));
 
 const __filename = fileURLToPath(import.meta.url);
